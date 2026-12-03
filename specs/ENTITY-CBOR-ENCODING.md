@@ -1,6 +1,6 @@
 # Entity CBOR Encoding Specification
 
-**Version**: 1.8
+**Version**: 1.9
 **Status**: Active
 
 This specification defines the encoding format for the Entity Core Protocol. All compliant implementations MUST follow this specification to ensure interoperability.
@@ -429,7 +429,7 @@ hello = {
 - Peers MUST always be able to verify `ecfv1-sha256` hashes
 - Peers MUST always be able to verify `ed25519` signatures
 
-**Construction-vs-verification asymmetry (normative, v7.73).** The `content_hash` construction path (encoder) serialises whatever `format_code` the caller supplies — it does not gate on the registry. This preserves forward-compatibility: an impl that ships before a new format-code allocation can still serialise and forward the new format if a higher layer (handler, application, future agility codec) supplies the code. The `content_hash` verification path (decoder) MUST reject any unsupported or unallocated `format_code` with `unsupported_content_hash_format` (per this section's "MUST always be able to verify `ecfv1-sha256`" rule and §4.6 format-evolution semantics), since the verifier cannot recompute and check what it cannot interpret. Conformance vectors testing these surfaces — ECF `content_hash.4` (encode-side, exercises caller-supplied format code 128) for construction; agility `VARINT-MULTIBYTE-1` (decode-side, exercises a hash with format `0x80 01`) for verification — are not contradictory; they exercise the two halves of this asymmetry.
+**Construction-vs-verification asymmetry (normative, v7.73).** The `content_hash` construction path (encoder) serialises whatever `format_code` the caller supplies — it does not gate on the registry. This preserves forward-compatibility: an impl that ships before a new format-code allocation can still serialise the new format if a higher layer (handler, application, future agility codec) supplies the code. **Serialising is not emitting (v1.9).** Whether a peer may mint or transmit content under a code is `ENTITY-CORE-PROTOCOL.md` §1.2's `Status` rule, which this paragraph does not relax: a **Reserved** code — every code in an unallocated range included — MUST NOT be emitted. The encode-side vector below exercises the codec's varint path with such a code; it is not a licence to put one on the wire. The `content_hash` verification path (decoder) MUST reject any unsupported or unallocated `format_code` with `unsupported_content_hash_format` (per this section's "MUST always be able to verify `ecfv1-sha256`" rule and §4.6 format-evolution semantics), since the verifier cannot recompute and check what it cannot interpret. Conformance vectors testing these surfaces — ECF `content_hash.4` (encode-side, exercises caller-supplied format code 128) for construction; agility `VARINT-MULTIBYTE-1` (decode-side, exercises a hash with format `0x80 01`) for verification — are not contradictory; they exercise the two halves of this asymmetry.
 
 ---
 

@@ -9,6 +9,100 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — the downgrade guard needs both peers' signatures, and the transcript is the two hellos' hashes (0.8.3.15)
+
+`PROPOSAL-A-NEGOTIATED-VALUE-THAT-BEARS-ON-SECURITY-IS-SIGNED-BEFORE-IT-IS-SPECIFIED` revision 3.
+
+- **"The initiator's signature alone covers both directions" is withdrawn.** It lets only the responder detect
+  an alteration. A future security-bearing negotiated field MUST also carry the responder's signature over the
+  transcript to the initiator.
+- **The transcript is the content hashes of the two `hello` entities**, as sent and as received, not a field
+  list. Hashes are deterministic about defaults, unknown fields and scope.
+
+### Fixed — the connect refusal order is total, and connect is pre-authorized in every state (0.8.3.14)
+
+`PROPOSAL-A-HANDSHAKE-REFUSES-IN-THE-ORDER-IT-CAN-KNOW-AND-THE-PROTOCOL-IS-READ-FIRST` revision 3.
+
+- **§4.7 step 1 excludes §4.11's proof-of-possession row.** `authenticate` runs pre-admission · operation ·
+  state · structure, then §4.6 steps 0–3 in §4.6's order. A strict peer's non-canonical-form refusal is
+  ordered with the key types.
+- **Connect is pre-authorized in every connection state** in §6.5's dispatch chart, as §4.2 already says. On
+  an established connection a second `hello` is `409 connection_already_established`, a second
+  `authenticate` is `401 invalid_nonce`, and an implemented keepalive is served. A second `hello` on a
+  connection that is not established is `409 connection_sequence_error`.
+- **An admitted `authenticate` consumes the live nonce, whether it is accepted or refused `[MUST]`.** A nonce
+  does not expire by time.
+- **An absent `nonce` field is `400 invalid_request`** (structure). `invalid_nonce` is a mismatch, or no live
+  issued nonce.
+- **Both legs of `hello` are authored under ECFv1-SHA-256 (`0x00`) `[MUST]`.** A supported non-floor `hello`
+  is `400 invalid_request`.
+- Step 4's *"step 5 or 6"* now reads 6 or 7. §9.1's handler-grant row excepts the pre-authorized connect path.
+  The §9.1 restatement rows are updated.
+
+### Fixed — the handler-grant refusal is ordered after the caller check, and the 403 row says what it is (0.8.3.13)
+
+Completes 0.8.3.6/0.8.3.7 (`PROPOSAL-THE-HANDLERS-OWN-GRANT-HAS-A-CODE-AND-A-HANDLER-WITH-NO-BODY-IS-NOT-IMPLEMENTED`
+revision 2).
+
+- **The handler grant is validated after `check_permission` and before the handler step `[MUST]`**
+  (§6.5). Validating it first gives a caller with no authority an oracle over the operator's grant
+  state. A handler with neither a valid grant nor a runnable body answers `403 permission_denied`.
+- §3.3's 403 row lists the §5.2 DENY codes, then `permission_denied` outside that set; the line between
+  `capability_denied` and `permission_denied` is **whether a coverage check ran**, not whose remedy it
+  is.
+- §6.1 names the checks the no-body `501` follows; §9.1's handler-grant row states the order and that it
+  reaches language-native handlers.
+
+- **Can break an existing implementation:** one that validates the handler grant before
+  `check_permission`, or that dispatches a language-native handler with no grant (already forbidden by
+  §6.8).
+
+### Fixed — a reserved code is refused in an address, not in an offer list; three homes agree (0.8.3.12)
+
+Completes 0.8.3.8 (`PROPOSAL-A-RESERVED-CODE-IS-HELD-NOT-ALLOCATED` revision 2).
+
+- §1.2: what is emitted and refused is a **code in an address** (hash, key, `peer_id`). A reserved
+  identifier in a received hello's `hash_formats` / `key_types` does not intersect and is not a
+  refusal; advertising one is forbidden. Serialising a code is not emitting it.
+- §1.5: `0xFE`'s status is **Experimental**, one of the five §1.2 defines.
+- `ENTITY-CBOR-ENCODING` 1.9 (§4): the encoder's registry-blind construction path is a codec property;
+  minting or transmitting under a reserved code is §1.2's. *"and forward"* removed.
+- `ENTITY-NATIVE-TYPE-SYSTEM` 4.5 (§4.5): the size table names §1.2 as the authority for what may be
+  emitted.
+
+- **Can break an existing implementation:** a peer whose hash construction mints a reserved code on
+  request.
+
+### Fixed — the downgrade guard binds the negotiation transcript, not the value selected (0.8.3.11)
+
+Corrects 0.8.3.9. Binding the *selected* value cannot detect a stripped list: both peers honestly
+select the weak value and both sign it. A future security-bearing negotiated field now waits on the
+**transcript** — both hellos' negotiated fields, as each peer sent and received them — being bound into
+each peer's §4.6 signature. `hash_formats` is stated to be outside the rule, with the reason. No
+implementation changes.
+
+### Changed — the connect refusal order is total, and an unimplemented connect operation is 501 (0.8.3.10)
+
+Corrects 0.8.3.5 (`PROPOSAL-A-HANDSHAKE-REFUSES-IN-THE-ORDER-IT-CAN-KNOW-AND-THE-PROTOCOL-IS-READ-FIRST`
+revision 2).
+
+- **`hash_formats` before key types** (§4.7). 0.8.3.5 left the two unordered, which lets two conformant
+  responders answer one hello with different codes. The key type a hello's `peer_id` encodes is a
+  key-type fact and is evaluated with `key_types`, after `hash_formats`.
+- **An `authenticate` on a connection with no live issued nonce is `401 invalid_nonce` before §4.6
+  step 0** — a state refusal, whatever key type it carries. §4.6's step order and §4.7 had given this
+  input two answers. A nonce mismatch keeps its place after step 0.
+- **A well-formed connect operation the responder does not implement is `501 unsupported_operation`**
+  (§4.7 row, refusal-order step 2, §9.1), as §4.2 has said since 0.8.2.30. `400 invalid_request`
+  remains the code for an operation name that is absent or not a text string.
+- §4.7's step 1 places `unsupported_content_hash_format` (pre-admission: a hash cannot be checked in a
+  format the responder cannot compute); step 4 names the structure class rather than one member.
+- Every citation of a §4.7 row by number named the wrong row; they now name the row by its code.
+
+- **Can break an existing implementation:** a peer that checks the `peer_id`'s key type before
+  `hash_formats`, that answers `400` to an unimplemented connect operation, or that runs the key-type
+  gate before the nonce state on `authenticate`.
+
 ### Added — a negotiated value that bears on security is signed before it is specified (0.8.3.9)
 
 §4.5: the `authenticate` signature covers none of the negotiated values, which is harmless only while

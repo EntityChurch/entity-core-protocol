@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.4
+**Version**: 4.5
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -451,6 +451,8 @@ Encoded (33 bytes for SHA-256):  [0x00] [32 bytes SHA-256 digest]
 | 0x00 | ECFv1-SHA-256 | 33 bytes |
 | 0x01 | ECFv1-SHA-384 | 49 bytes |
 | 0x02 | ECFv1-SHA-512 | 65 bytes |
+
+This table gives sizes for the `system/hash` layout only. **Which codes a peer may emit or must refuse is `ENTITY-CORE-PROTOCOL.md` §1.2's `Status` column, which is the authority (v4.5)** — `0x02` is Reserved there and MUST NOT be emitted.
 
 Encoding is unchanged — `system/hash` extends `primitive/bytes`, so it encodes as a CBOR byte string (bstr). The `fields` and `layout` describe the byte structure for entity-native code; they do not affect encoding. All hash values — `content_hash` fields, `included` map keys, and entity references in data — use the same flat byte representation. See ENTITY-CORE-PROTOCOL.md §1.2, §2.5.
 
