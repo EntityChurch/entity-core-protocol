@@ -4,7 +4,7 @@
   },
   "pins": {
     "docs/proposals/PROPOSAL-THREE-FOSSILS-IN-ONE-ENCODING-SPEC-THE-REGISTRY-PREDATES-THE-VARINT-THE-DECODER-PREDATES-OPTION-B-AND-THE-RFC-CITATION-NAMES-THE-ORDERING-WE-DO-NOT-USE.md::ENTITY-CORE-PROTOCOL\u00a71.2": {
-      "digest": "sha256:6d042da886564bb88d19ff69afb94af2",
+      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "1.2"
     },
@@ -14,7 +14,7 @@
       "section": "1.11"
     },
     "specs/ENTITY-CBOR-ENCODING.md::ENTITY-CORE-PROTOCOL\u00a71.2": {
-      "digest": "sha256:6d042da886564bb88d19ff69afb94af2",
+      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "1.2"
     },
@@ -29,7 +29,7 @@
       "section": "7.3"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a71.2": {
-      "digest": "sha256:6d042da886564bb88d19ff69afb94af2",
+      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
       "doc": null,
       "section": "1.2"
     },
@@ -94,7 +94,7 @@
       "section": "4.9"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a75.2": {
-      "digest": "sha256:c5f41d932f896b7c6b65b9ec7d95ea4e",
+      "digest": "sha256:a41237dee404b9ce8841fd640624bd53",
       "doc": null,
       "section": "5.2"
     },
@@ -124,7 +124,7 @@
       "section": "6.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.3": {
-      "digest": "sha256:7a501067766d432dbfddec768c8629e0",
+      "digest": "sha256:5b9394ce626eab1c7f84eab89f9d74d3",
       "doc": null,
       "section": "6.3"
     },

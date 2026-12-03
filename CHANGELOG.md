@@ -9,6 +9,55 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — the `peers` match canonicalizes the target, not only the grant (0.8.3.20)
+
+`PROPOSAL-THE-PEERS-MATCH-CANONICALIZES-ONE-OPERAND-AND-THE-COMMENT-ABOVE-IT-SAYS-BOTH`.
+
+- **§5.2 `check_permission` and `check_grant_covers` canonicalize the target peer before the `peers` match
+  `[MUST]`.** §3.6 rule 4 already required both operands. The pseudocode resolved only the grant, so an
+  `exclude` of a peer did not exclude a dispatch addressed to that peer's SHA-256 form.
+- **`canonical_peer_id` is defined** (§5.2). A public key is on hand when this peer recorded it, or when an
+  identity-form value of the scope under evaluation embeds it.
+- **A target that cannot be canonicalized does not satisfy the grant** (§3.6 rule 4). §3.6 rule 2 no
+  longer says the target is already canonical.
+
+### Fixed — `check_grant_covers` denies on a null capability, as `check_path_permission` already did (0.8.3.19)
+
+`PROPOSAL-THE-HANDLERS-OWN-GRANT-HAS-A-CODE-AND-A-HANDLER-WITH-NO-BODY-IS-NOT-IMPLEMENTED` revision 4.
+
+- **§5.2 `check_grant_covers` returns `DENY` on a null or undecodable capability.** `0.8.3.17` guarded
+  `check_path_permission` and left this sibling, which extensions call with a capability that may be absent.
+  An extension's pre-flight check now fails closed on it, as every row-1 check already did.
+
+### Fixed — an envelope's own signature is not ingested (0.8.3.18)
+
+`PROPOSAL-THE-REQUEST-SIGNS-ITSELF-AND-INGESTION-BOUND-IT-FOREVER`.
+
+- **§6.5 ingestion skips a signature whose `target` is the envelope's root entity `[MUST]`**, in the content
+  store and the tree alike. `verify_request` reads it from `included`, nothing dereferences the binding, and
+  persisting one per request is the per-request growth §4.10(b) forbids. Every other signature in `included`
+  is still bound.
+
+### Fixed — the homes 0.8.3.13 left stale, what a caller observes at Level 2, and a null authority denies (0.8.3.17)
+
+`PROPOSAL-THE-HANDLERS-OWN-GRANT-HAS-A-CODE-AND-A-HANDLER-WITH-NO-BODY-IS-NOT-IMPLEMENTED` revision 3.
+
+- §6.6 item 2 names both codes: `permission_denied` for the handler's own grant, and `capability_denied` for the
+  caller. §6.5's "below" now reads "above".
+- **Level-2 observation property `[MUST]`:** for a path the caller has no authority over, the response depends
+  only on the caller's capability and the handler's state, never on the path's existence or content.
+- **`check_path_permission` denies on a null or undecodable authority.** Every row-1 site fails closed on it.
+
+### Fixed — an address is what the protocol dispatches on, and a `peer_id`'s `hash_type` has one code (0.8.3.16)
+
+`PROPOSAL-A-RESERVED-CODE-IS-HELD-NOT-ALLOCATED` revision 3.
+
+- **An address is a value the protocol dispatches on or dereferences.** A reserved code is never emitted
+  anywhere. It is refused where the receiver dispatches on it, and an opaque hash in application `data` is
+  refused only when something resolves it.
+- **A `peer_id` with an unallocated or unimplemented `hash_type` is `400 unsupported_key_type`**, ordered with
+  the key types. `invalid_request` is kept for a `peer_id` that does not decode.
+
 ### Fixed — the downgrade guard needs both peers' signatures, and the transcript is the two hellos' hashes (0.8.3.15)
 
 `PROPOSAL-A-NEGOTIATED-VALUE-THAT-BEARS-ON-SECURITY-IS-SIGNED-BEFORE-IT-IS-SPECIFIED` revision 3.
