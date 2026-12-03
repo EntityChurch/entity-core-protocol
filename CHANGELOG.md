@@ -9,6 +9,121 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Changed — a token a new mint replaces is revoked, so withdrawal can name what is outstanding (0.8.3.38)
+
+`PROPOSAL-POST-0.8.3.33-P-A-TOKEN-A-NEW-MINT-REPLACES-IS-REVOKED-SO-WITHDRAWAL-CAN-NAME-WHAT-IS-OUTSTANDING`, DRAFT 2.
+No type, field, status code or encoding changes. One requirement added.
+
+A granter that minted a fresh handshake token, because the policy entry changed, the old token passed half its
+lifetime, or the session's format differed, left the old token live, with no `expires_at` when the entry set no
+`ttl_ms`. CAP-4's withdrawal names the token delivered to a remote, so it missed every token a fresh mint had replaced,
+and a withdrawn remote could reconnect with the wider one.
+
+- **§4.2 `[MUST]`** — a token a fresh mint replaces is revoked when the new one is recorded, at both ends of a
+  handshake. A granter holds at most one live handshake token per remote identity.
+- **§5.1** — a handshake mint that replaces a token is among the operations that write a marker; a renewal still
+  implies no revocation, and the replaced token's marker is the one §4.2 obliges.
+- **§6.2 CAP-4** — the token named for a remote is the only live one.
+- **§9.1** — the revocation row.
+
+**Peers:** a replaced token is refused `403 capability_revoked`. A second live session to the same remote that was
+using the replaced token is refused on its next request and re-authenticates.
+
+### Changed — the sender checks that the target minted a presented credential, and the target decides what it covers (0.8.3.37)
+
+`PROPOSAL-POST-0.8.3.33-I-THE-SENDER-CHECKS-THAT-THE-TARGET-MINTED-A-PRESENTED-CREDENTIAL-AND-THE-TARGET-DECIDES-WHAT-IT-COVERS`,
+DRAFT 1 with its first amendment. No type, field, status code or encoding changes. One requirement removed.
+
+On an outbound sub-dispatch the sender was required to authorize a credential the target minted on that credential's
+own four dimensions. Dimension 1 is resolved against the target's handler table, which the sender cannot see, so for a
+uri carrying a suffix past the handler's location (`system/inbox/{name}`) no credential passed both the sender's reading
+and the target's.
+
+- **§1.4 `[MUST]`** — a credential the target minted for this peer relaxes Dimension 4 to the target when its chain
+  verifies, its root is a single-signature root whose `granter` is the target, and its leaf `grantee` is this peer. The
+  sender MUST NOT refuse it on its own dimensions, its expiry or its revocation: those are the target's, on arrival.
+- **§1.4** — the rules on the credential's frame bind the chain's verification, which is all the sender still reads.
+- **§6.2 *Capability validity*** — a credential presented to another peer is the exception.
+- **§9.1** — the row.
+
+**Peers:** a request under a target-minted credential that is expired, revoked or does not cover it now leaves the
+sender and is refused at the target. Which chain checks that read the clock the sender keeps is open in
+`PROPOSAL-POST-0.8.3.37-A-AT-THE-SENDER-A-CHAIN-CHECK-THAT-READS-THE-CLOCK-IS-THE-TARGET-S`.
+
+### Changed — a peer wildcard overlaps the peer it stands for (0.8.3.36)
+
+`PROPOSAL-POST-0.8.3.33-M-A-PEER-WILDCARD-OVERLAPS-THE-PEER-IT-STANDS-FOR`, DRAFT 2 with Amendment 1. One function
+corrected; no type, field, status code or encoding changes.
+
+`patterns_overlap` compared `*` in the peer position as a character, so a grant exclude written with the peer wildcard
+(`/*/secret/*`) was found disjoint from a pattern target naming one peer's subtree (`/{P}/secret/*`), and the reverse.
+`check_resource_scope`'s pattern arm skips an exclude it finds disjoint, so the target was admitted over the excluded
+paths. A subscription with `include_payload` was the worked case: every entity later bound under the excluded subtree
+was delivered with its bytes.
+
+- **§5.2 `[MUST]`** — `patterns_overlap` answers a concrete operand with `matches_pattern`, which is exact; where either
+  operand begins `/*/`, it compares what follows the first segment of both, and `after_peer("/*")` is `*`. Its error
+  direction is stated: an implementation MAY answer *overlaps* more often, never *disjoint*.
+- **§6.3** *A pattern subject* inherits the fix; its text does not change.
+- **§9.1** — the row.
+
+**Peers:** a pattern target, or a pattern subject, that a grant's peer-wildcard exclude carves into is now refused
+`403 capability_denied` unless the caller excludes what the grant excludes. Delegation is unchanged: `scope_subset`
+already compares excludes with `matches_pattern`.
+
+### Changed — a hash the caller names is authority to nothing (0.8.3.35)
+
+`PROPOSAL-POST-0.8.3.33-L-A-HASH-THE-CALLER-NAMES-IS-AUTHORITY-TO-NOTHING`, DRAFT 1 with Amendments 1–5. With the
+extension instances that are built, in `entity-system-architecture`. No type, field, status code or encoding changes.
+
+A content hash is a name, and names are public. An extension that took a hash in a request and acted on what the store
+held under it gave any caller a read of everything the peer holds.
+
+- **§1.12 P-13** — knowing an entity's hash grants nothing.
+- **§6.8 `[MUST]`** — when a handler binds, serves, follows or answers about an entity it reaches by a hash the request
+  names, the entity is admitted only if the principal **supplied** it in this operation or **may already read** it,
+  from a path the operation names; the peer never searches for one, and holding admits nothing. Every node is admitted
+  like a leaf. An inadmissible hash is answered exactly as a hash not held, at the same step, and the operation does no
+  work off the peer for it. A handler's own-behalf access judges *readable* under its own grant.
+- **§6.8 `[MUST]`** — write authority over a handler's managed namespace is authority over what that handler follows
+  from it.
+- **§6.2, §6.5** — `keep`'s held rule and *a capability named only by hash is not presented* are instances.
+- **§9.1** — the row.
+
+**Peers:** nothing in the core's own operations changes; `put` follows no reference and no core operation fetches by
+hash. The obligation is on every extension operation that takes a hash.
+
+### Changed — losing state never widens authority: a root is honored only while its issuer holds its record (0.8.3.34)
+
+`PROPOSAL-POST-0.8.3.33-K-LOSING-STATE-NEVER-WIDENS-AUTHORITY-A-ROOT-IS-HONORED-ONLY-WHILE-ITS-ISSUER-HOLDS-ITS-RECORD`.
+With `EXTENSION-ROLE`, `EXTENSION-IDENTITY`, `EXTENSION-NETWORK`, `APP-CONVENTION-SHARE` and five guides in
+`entity-system-architecture`. **One optional field is added** (`nonce` on `system/capability/token`); no type, status code
+or encoding changes. Responses do.
+
+A peer that kept its key and lost its tree admitted every token it had issued again, revoked ones included, because root
+trust read nothing the peer stores. Now it reads the issuance record.
+
+- **§1.12 P-12** — losing state never widens what a peer honors. `once` and revocation are its two instances.
+- **§5.1 issuance records `[MUST]`** — every presentable root the local key signs, handler grants the peer mints on its
+  own act included, is recorded at `system/capability/issued/{hex(h)}` before it leaves the peer; a failed write fails the
+  mint. A record is not authority, a peer MAY drop one at any time, and a record never un-revokes. A capability's storage
+  path is evidence of nothing **as to revocation** only.
+- **§5.1 across a restart `[MUST]`** — either every marker the peer wrote survives, or no record and no stored
+  `minted_under` entry does. A restore from an earlier state is a restart. Every token minted at runtime carries a
+  16-byte random `nonce` chosen by the minter, so a root minted after a restart is never one minted before.
+- **§5.1** — a revoking operation writes its marker before it removes any index of the token `[MUST]`; a store failure
+  reading a marker is `500 storage_error`, never an absent marker.
+- **§5.2, §5.5, §6.5** — the record is its own step, after revocation of every link: `403 capability_denied`. §5.2a gains
+  the row. **Peers:** a root whose record is not held answers `403 capability_denied` where it answered `200`.
+- **§3.3** — `storage_error` covers unbind, and a store failure is never an absence or a shortened listing.
+- **§4.2, §4.2b, §6.2, §6.9a** — `authenticate`, `renew`, `request` and the seed entries write their record; `request`
+  tokens can be revoked (CAP-4); write authority over `issued/` is administration; `once`'s *survives* means every
+  admitted record.
+- **§6.10, §6.13(c)** — a registered Phase 1 consumer can signal a halt, answered `207` with the binding present.
+- **§9.1** — the issuance-record and restart rows.
+- **Hygiene** — §1.10's pointer is §6.7; §3.5, §5.10 and the v7.45 discovery paragraph no longer describe a revocation
+  reverse index or a revocation-support tier; the chain precondition comment cites §1.4 PD-2.
+
 ### Fixed — §9 carries the three rules 0.8.3.32 added (0.8.3.33)
 
 0.8.3.32 changed three normative rules and the §9 floor restated none of them. A seat building a check set from §9 would
