@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.11
+**Version**: 4.13
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -1094,8 +1094,7 @@ The responder's declaration, the root of its first frame on a session (ENTITY-CO
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "skew_ms":      {"type_ref": "primitive/uint", "optional": true},
-      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
+      "skew_ms":      {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -1109,7 +1108,6 @@ The responder's declaration, the root of its first frame on a session (ENTITY-CO
 | `hash_formats` | Supported hash formats; defaults to `["ecfv1-sha256"]` if absent |
 | `key_types` | Supported signature key types; defaults to `["ed25519"]` if absent |
 | `skew_ms` | The responder's declared clock skew `S` (ENTITY-CORE-PROTOCOL.md §5.5) |
-| `once_max_ms` | Present when the peer offers `once`: the longest lifetime it accepts for a `once` request, in ms (ENTITY-CORE-PROTOCOL.md §4.2b) |
 
 ### 9.3 system/protocol/connect/authenticate
 
@@ -1128,8 +1126,7 @@ The initiator's identity and declarations. Its `session-proof` and the signature
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "grant":        {"type_ref": "system/capability/grant", "optional": true},
-      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
+      "grant":        {"type_ref": "system/capability/grant", "optional": true}
     }
   }
 }
@@ -1140,7 +1137,7 @@ The initiator's identity and declarations. Its `session-proof` and the signature
 | `peer_id` | Sender's peer ID |
 | `public_key` | Raw Ed25519 public key (32 bytes) |
 | `key_type` | Key algorithm (ENTITY-CORE-PROTOCOL.md §1.5) |
-| `protocols`, `timestamp`, `hash_formats`, `key_types`, `once_max_ms` | The initiator's declarations, as in `hello` |
+| `protocols`, `timestamp`, `hash_formats`, `key_types` | The initiator's declarations, as in `hello` |
 | `grant` | The initiator's capability for the responder (ENTITY-CORE-PROTOCOL.md §4.4) |
 
 **`system/protocol/connect/session-proof`** — `role` (`primitive/string`, `"initiator"` or `"responder"`), `peer_id` (`system/peer-id`, the signer's own), `binding` (`primitive/bytes`, the channel's binding value), `channel` (`primitive/string`, the registered name of the channel binding the session runs on) and `declarations` (`system/hash`, the content hash of the declaration the proof is sent with). Each peer signs its own proof; the signature is found by scanning `included` for a `system/signature` whose `data.target` is the proof's content hash. See ENTITY-CORE-PROTOCOL.md §4.0, §4.0a and §4.6 for the full connection sequence.
@@ -1165,8 +1162,7 @@ Universal operation request. Dispatched to handlers by path.
       "author":     {"type_ref": "system/hash", "optional": true},
       "capability": {"type_ref": "system/hash", "optional": true},
       "audience":   {"type_ref": "system/peer-id", "optional": true},
-      "expires_at": {"type_ref": "primitive/uint", "optional": true},
-      "once":       {"type_ref": "primitive/bool", "optional": true}
+      "expires_at": {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -1184,8 +1180,7 @@ Universal operation request. Dispatched to handlers by path.
 | `author` | Hash of requester's identity entity |
 | `capability` | Hash of capability token authorizing the operation |
 | `audience` | The peer the request is for; required on every EXECUTE that carries `author` (ENTITY-CORE-PROTOCOL.md §3.2) |
-| `expires_at` | The author's deadline, ms since the epoch; required on an unprotected request and with `once` (ENTITY-CORE-PROTOCOL.md §3.2, §4.2a) |
-| `once` | The author asks for at-most-once execution at the audience; `false` is the same as absent (ENTITY-CORE-PROTOCOL.md §4.2b) |
+| `expires_at` | The author's deadline, ms since the epoch; required on an unprotected request (ENTITY-CORE-PROTOCOL.md §3.2, §4.2a) |
 
 When `resource` is present, the dispatcher performs full scope checking against `grant.resources` before handler dispatch — the effective target scope (targets minus caller excludes) must fit within the effective grant scope (includes minus grant excludes). All four grant dimensions (handler, operation, peer, resource) are verified at dispatch. When absent, resource authorization is deferred to the handler. See `system/protocol/resource-target` (§9.4a) for the type definition.
 
@@ -1376,7 +1371,7 @@ Restrictions on further delegation of a capability.
 | `max_delegation_depth` | Maximum chain depth from this capability |
 | `max_delegation_ttl` | Maximum lifetime (ms) for delegated capabilities |
 
-Unknown fields in `delegation_caveats` follow open type semantics (ENTITY-CORE-PROTOCOL.md §2.10) — they are preserved, not rejected.
+`delegation_caveats` is restriction-bearing (ENTITY-CORE-PROTOCOL.md §2.10, §5.7): an unknown field in it denies the link.
 
 ### 9.11 system/capability/token
 
@@ -2259,8 +2254,7 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "skew_ms":      {"type_ref": "primitive/uint", "optional": true},
-      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
+      "skew_ms":      {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -2293,8 +2287,7 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "grant":        {"type_ref": "system/capability/grant", "optional": true},
-      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
+      "grant":        {"type_ref": "system/capability/grant", "optional": true}
     }
   }
 }
@@ -2327,8 +2320,7 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "author":     {"type_ref": "system/hash", "optional": true},
       "capability": {"type_ref": "system/hash", "optional": true},
       "audience":   {"type_ref": "system/peer-id", "optional": true},
-      "expires_at": {"type_ref": "primitive/uint", "optional": true},
-      "once":       {"type_ref": "primitive/bool", "optional": true}
+      "expires_at": {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }

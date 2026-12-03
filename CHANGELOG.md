@@ -9,6 +9,63 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — one live handshake token is keyed on the record (0.8.3.41)
+
+`PROPOSAL-POST-0.8.3.39-B-ONE-LIVE-HANDSHAKE-TOKEN-IS-KEYED-ON-THE-RECORD-AND-ONCE-SURVIVES-A-CLOCK-THAT-STEPS-BACK`,
+DRAFT 4: B1, B3 and B4. B2 is withdrawn. No wire form changes.
+
+- **§4.2 (security):** recording a freshly minted handshake token revokes, in the same step, every unexpired,
+  unrevoked handshake token recorded for that remote identity, whether or not its response was delivered. Before this,
+  the revoke named only a token *previously delivered*, so two concurrent `authenticate`s could leave two live tokens
+  and a withdrawal could miss one. *"At most one live handshake token per remote identity"* now follows from the rule.
+- **§5.7:** the sentence saying unknown `delegation_caveats` fields are preserved and not enforced is deleted. It
+  contradicted the section's `[MUST]`: an unknown key denies the link. `ENTITY-NATIVE-TYPE-SYSTEM` 4.13 §9.10 said the
+  same thing and now says the block is restriction-bearing.
+- **`ENTITY-CHANNEL-PLAIN` 1.3 §5:** an injected `connect` operation is *availability only*, not *harmless*. At a
+  granter that mints fresh, an injected `renew` revokes the victim's current token.
+
+**Peers:** serialize the span from reading the per-remote record to writing the new token, so record and revoke are one
+step. A peer that reuses an unexpired token for the same scope is unaffected.
+
+### Removed — `once` leaves the core; at-most-once is `EXTENSION-ONCE`'s (0.8.3.40)
+
+`PROPOSAL-ONCE-LEAVES-THE-CORE-AND-AT-MOST-ONCE-IS-AN-EXTENSION-IF-A-USE-IS-NAMED`, DRAFT 2.
+Removes a request field, a handshake member, a security property and three refusal codes' core uses. Adds nothing.
+
+`once` asked a peer to run a request at most once. Every peer could decline it, it was the core's only per-request
+state, and no operation needed it. It is now an optional extension, `EXTENSION-ONCE`, required by nothing.
+
+- **§4.2b** is removed, and its number is not reused. **P-11** is retired.
+- **EXECUTE** loses `once`; **`hello`** and **`authenticate`** lose `once_max_ms` (§3.2, §3.8, `ENTITY-NATIVE-TYPE-SYSTEM`
+  4.12). Both are unknown members from this version, and are ignored (§2.10).
+- **Codes:** `501 once_unsupported` is withdrawn; `409 duplicate_request_id` and `503 once_record_full` are no longer
+  core codes.
+- **§5.2**'s structure step and order, **§4.7** step 4, **§6.5**, **§4.0**, **§4.2a**, **§6.11** and **§9** no longer
+  name `once`. A resend is a new request, always.
+
+**Peers:** a peer that offered `once` stops declaring `once_max_ms`; a peer that refused it deletes the refusal. A
+connect EXECUTE carrying `once: true` is no longer refused for it.
+
+### Changed — at the sender, a chain check that reads the clock is the target's (0.8.3.39)
+
+`PROPOSAL-POST-0.8.3.37-A-AT-THE-SENDER-A-CHAIN-CHECK-THAT-READS-THE-CLOCK-IS-THE-TARGET-S`, DRAFT 1 with Amendment 1.
+No type, field, status code or encoding changes. Removes refusals at the sender; adds none anywhere.
+
+0.8.3.37 said a sender verifies a target-minted credential's chain (§5.5) and does not refuse it on its expiry, but did
+not say which of the chain's other checks read a clock. Implementations read it differently, and one refused at the
+sender a forward-dated link the target would judge for itself.
+
+- **§1.4 `[MUST]`** — the sender keeps the chain checks the credential's bytes fix (signatures, linkage, attenuation,
+  depth, a link's `expires_at` against its parent's, `max_delegation_ttl` measured from the link's own `created_at`)
+  and does not refuse on one that reads its clock: `expires_at` or `not_before` against now, a `created_at` later than
+  `now + S`, or the `now + S` bound on `child_ttl`.
+- **§5.7** — the clock-reading halves of *a delegate cannot choose its own lifetime* are the target's at such a sender;
+  the pseudocode says so.
+- **§6 *Capability validity*** and **§9.1** — restate it.
+
+**Peers:** a credential the sender used to refuse for a future `not_before` or a forward-dated link is now sent, and
+the target refuses it `403 capability_not_yet_valid`.
+
 ### Changed — a token a new mint replaces is revoked, so withdrawal can name what is outstanding (0.8.3.38)
 
 `PROPOSAL-POST-0.8.3.33-P-A-TOKEN-A-NEW-MINT-REPLACES-IS-REVOKED-SO-WITHDRAWAL-CAN-NAME-WHAT-IS-OUTSTANDING`, DRAFT 2.

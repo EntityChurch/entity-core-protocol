@@ -1,6 +1,6 @@
 # Entity Channel Binding — `plain`
 
-**Version**: 1.1
+**Version**: 1.3
 **Status**: Active
 **Kind**: normative-spec
 **Authority**: binding
@@ -64,10 +64,10 @@ Each peer's session proof signs this value as its `binding`, names this binding 
 | authority, capabilities, `audience` (P-6, P-7) | **kept** | inside the signed request |
 | responses (P-8) | **kept** | signed, naming the request they answer (`ENTITY-CORE-PROTOCOL.md` §3.3) |
 | confidentiality (P-2, P-5) | **lost** | content sealed with `EXTENSION-ENCRYPTION` stays confidential; paths, operations and identities are visible |
-| replay | **bounded** | every authored request carries `expires_at` and can be presented again only at its audience until then; `once` makes it at most once (`ENTITY-CORE-PROTOCOL.md` §4.2a, §4.2b) |
+| replay | **bounded** | every authored request carries `expires_at` and can be presented again only at its audience until then (`ENTITY-CORE-PROTOCOL.md` §4.2a) |
 | `CLOSE` | proves only the end of the direction | requests outstanding at it are outcome-unknown (`ENTITY-CORE-PROTOCOL.md` §4.0 *Close*) |
 | availability | as on any binding | a party on the path can always drop, delay or cut a connection; a secure channel does not prevent that either |
-| injected `connect` operations | harmless | unauthored and carrying no authority: an injected `renew` delivers a grant naming its grantee, usable only with that grantee's key |
+| injected `connect` operations | **availability only** | they carry no authority, and an injected `renew`'s grant names its grantee and is usable only with that grantee's key. **At a granter that mints fresh, an injected `renew` revokes the victim's current token** (`ENTITY-CORE-PROTOCOL.md` §4.2), and the victim renews; a granter that reuses an unexpired token is not affected |
 
 ## 6. `plain` inside an outer TLS
 
