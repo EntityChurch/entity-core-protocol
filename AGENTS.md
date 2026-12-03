@@ -126,8 +126,10 @@ and AGENTS-STANDARD §"Respect the protocol".
 - ⛔ **The per-document `**Version**:` header moves whenever that document's obligations do, and
   nothing exempts it.** `SPECIFICATION-FORMAT` §9.1/§9.2 (authored in `entity-system-architecture`,
   binding here) is the authority and the bump ladder — including the **Correction** arm, which is
-  where an impl finding fixed in place lands. A `Spec-Change:` trailer exempts a **commit** from the
-  **proposal** obligation; it has never exempted the header. **The corpus is the contract and the
+  where an impl finding fixed in place lands. ⛔ **Every edit to a spec here — any version, any rule,
+  any text — names an active or implemented proposal** (`SPECIFICATION-FORMAT` 1.6 §9.2,
+  2026-11-21). The one exception is `Spec-Change: hygiene`, wording-only, and the provenance gate
+  checks the claim; the implementation-finding trailer is retired. **The corpus is the contract and the
   header is the claim about this document's content; a consumer needs both to be true.** On
   `0.8.2.25 → .26` two of three documents changed normative content while neither surface moved —
   found by a seat outside this repo, not by us.
