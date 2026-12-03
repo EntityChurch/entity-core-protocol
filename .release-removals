@@ -94,8 +94,8 @@ specs/STYLE-NAMING-CONVENTIONS.md
 
 
 # ── The rolling status file is no longer published ─────────────────────────────
-# `docs/status/STATUS.md` was public at the last release and is not any more, along
-# with the dated snapshots beside it.
+# `docs/status/STATUS.md` was public in release 0.8.2 and has not been published
+# since 0.8.3, along with the dated snapshots beside it.
 #
 # It is working memory — in-flight measurements, half-verified numbers, notes to the
 # next person picking the work up — and its whole value is being written without an

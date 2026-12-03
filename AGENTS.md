@@ -12,8 +12,8 @@ interoperate at the substrate; everything above it (the 22 other extensions, the
 applications, guides) is optional and lives in `entity-system-architecture` — see
 `ROADMAP-CORE-PROTOCOL.md` §"What is NOT core".
 
-**Public surface — what this repo promises to keep.** **IN:** the **normative text** of the three
-specifications in `specs/` — every `MUST` / `MUST NOT` / `SHOULD` / `MAY`, the status codes and
+**Public surface — what this repo promises to keep.** **IN:** the **normative text** of the
+specifications in `specs/` — the three core documents and the channel bindings in `specs/channels/` — every `MUST` / `MUST NOT` / `SHOULD` / `MAY`, the status codes and
 their `code` strings, the wire field names and their types, the section numbers rules are cited by,
 and the conformance floor (`--profile core`) — plus the **conformance corpora** in
 `specs/test-vectors/`, which are identified by **corpus name + artifact sha256**, never by
@@ -173,8 +173,13 @@ and AGENTS-STANDARD §"Respect the protocol".
   followed a dead link: no tooling names, no internal paths, no mention of what made you write
   the entry. Add to it in the same commit that withdraws something.
 
-There is no `Makefile` or source tree here — this is a specification repo.
-_(Build/test verbs: not applicable — no toolchain in this repo.)_
+There is no source tree here — this is a specification repo, and nothing builds.
+`make check` (= `make preflight`) runs the spec gates and needs a sibling checkout of
+`entity-system-arch-tools` (or `TOOLS=<path>/spec-tool/cli.py`); without it, it refuses and says
+so. `make help` lists the targets. `build` / `test` / `lint` / `fmt` / `clean` are deliberately
+not defined: there is nothing for them to do, and a verb that does nothing reports a pass.
+The `Makefile` is not prose, so it publishes whether declared or not — write its comments for a
+stranger.
 
 **`docs/` is the whole non-spec tree and NONE of it publishes** — `docs/status/` (dated status
 and handoffs), `docs/proposals/` (the fold queue), `docs/archive/` (retired documents, kept so
