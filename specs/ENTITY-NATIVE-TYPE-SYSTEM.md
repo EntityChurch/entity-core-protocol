@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.3
+**Version**: 4.4
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -1524,7 +1524,7 @@ Describes a registered handler's capabilities. Handlers are dispatched by longes
 | `pattern` | Path pattern this handler matches (e.g., `"system/*"`, `"*"`) |
 | `name` | Human-readable handler name |
 | `operations` | Map of operation name → `system/handler/operation-spec` (e.g., `{"get": {...}, "put": {...}}`) |
-| `max_scope` | Maximum tree access for this handler, regardless of request capability. When present and view trees are implemented, effective scope is the intersection of request capability grants and max_scope. Absent = unscoped. System handlers SHOULD NOT set max_scope. |
+| `max_scope` | The serve bound — how far a caller may direct this handler, regardless of request capability; the ceiling of `ENTITY-CORE-PROTOCOL.md` §6.8 row 1, intersected with the principal's capability. A bound, never an authority. **Absent = the handler's own grant is the bound.** A handler whose caller-serving reach exceeds its own grant MUST declare it (`ENTITY-CORE-PROTOCOL.md` §3.7). |
 | `internal_scope` | Declares the handler's internal needs (e.g., tree paths for reading type definitions, handler configuration). Used by the handlers handler (ENTITY-CORE-PROTOCOL.md §6.2) to construct the handler's grant during registration. Informational and transparent to the operator — it tells the operator what the handler needs, not what it gets. |
 
 ### 10.4 system/handler/operation-spec

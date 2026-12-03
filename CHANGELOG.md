@@ -9,6 +9,69 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Added — the execution-context name for the serve bound (0.8.3.3)
+
+§6.3 names the value `serve_bound` returns for the executing handler `ctx.serve_bound`, the name the
+extension specifications' pseudocode uses for it. No rule changes.
+
+### Changed — the caller-path ceiling is the handler's declared reach, and its own grant is the default (0.8.3.2)
+
+A handler has two scopes in its manifest, built against opposite failures: `internal_scope`, the
+authority it spends **for itself**, which becomes its grant; and `max_scope`, how far a caller may
+**direct** it. `0.8.2.24` made the handler's own grant the ceiling on every access it makes for a
+caller. For a handler whose own work is small but which serves callers broadly — an expression
+evaluator, a transaction or revision service — that left two defective choices: an own grant wide
+enough to serve, which the handler then spends with no caller involved; or a narrow one, under which
+it refused everything it exists to do.
+
+- **The ceiling is the serve bound** (§6.3 `serve_bound`): `max_scope` when declared, **the handler's
+  own grant when not**. It is never absent, and a handler that forgets to declare a wider reach is
+  refused rather than widened.
+- **A handler whose caller-serving reach exceeds its own grant MUST declare `max_scope`.** A bound is
+  never an authority: it only narrows the caller's capability, and confers nothing on its own.
+- **A standing capability a principal armed** — an installation grant, a continuation's
+  `dispatch_capability` — is the caller half of the check, exactly as a live caller's is; a propagated
+  capability never is.
+- §6.1's entity-native paragraph no longer describes checking the caller's capability as voluntary.
+- The `system/handler` `max_scope` field's description changes accordingly in both specifications
+  (`ENTITY-NATIVE-TYPE-SYSTEM` 4.4).
+
+**Can break a caller:** no. Relative to `0.8.3.1` this is more permissive where a handler declares a
+reach, and identical where it does not.
+
+### Fixed — the caller-path check takes two authorities, and the algorithm took one (0.8.3.1)
+
+§6.8's authority table requires that a handler touching a path **in service of a caller's request**
+pass **both** the caller's verified capability **and** its own grant, which acts as a ceiling. The
+check that carries this out, §6.3's `check_path_permission`, evaluates **one** authority, and the
+listing filter built on it made a single call. The prose required a conjunction and the algorithm
+under it implemented half of it.
+
+- **New: `check_caller_path` (§6.3)** — the two calls, in one named function, with the same handler
+  frame on both. Row 1's verdict is this function's; a peer may reach it by another mechanism, such
+  as a view tree scoped to the intersection, if the verdict is identical.
+- **`filter_listing` takes both authorities** and calls it.
+- **Eight single-authority statements corrected** — §5.4's two-level model, §6.3's pagination
+  sentence, §6.7's view-tree note, §6.8's write-authorization bullet (which also still carried the
+  *who named the path* discriminator corrected in `0.8.2.22`), and two §9.1 rows.
+- **§6.8 states why the ceiling matters beyond the rule itself:** with it, an access filed in the
+  wrong row can only be refused; without it, the documented *who initiated the chain* misreading
+  becomes a confused-deputy escalation.
+- **A caller exclude binds a pattern's expansion (§5.2).** Where a handler expands a pattern or
+  prefix subject into paths, a path the request's own `resource.exclude` covers is not acted on.
+
+**Can break a caller:** a peer whose caller-path checks omit the ceiling now refuses accesses it
+allowed. That was already non-conformant under `0.8.2.24`.
+
+### Fixed — three algorithms read a `peer_id` field the `system/peer` type does not have (0.8.3.1)
+
+`system/peer` is `{public_key, key_type}`; its `peer_id` is derived (§1.5, §7.4). §5.5's two root
+checks and §6.5's signature binding read it as a field. **New: `peer_id_of` (§7.4)**, called at all
+three; an unallocated `key_type` yields no `peer_id` and each site treats that as an unresolvable
+entity. The §9.1 ingestion row now names the binding path and requires its check to cover a
+non-Ed25519 signer, because a derivation narrower than the peer's key-type table does not error — it
+binds the signature where no lookup finds it. **No behaviour change for a peer that already derives.**
+
 ## [0.8.3] — 2026-09-22
 
 **Three documents, three version lines.** Each specification's `**Version**:` header is a claim
