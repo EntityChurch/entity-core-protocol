@@ -34,7 +34,7 @@
       "section": "3.1"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a73.3": {
-      "digest": "sha256:6f0550819fbc5cbdd53b371c28be5267",
+      "digest": "sha256:ef11b50a359ae92255427821fac2db8e",
       "doc": null,
       "section": "3.3"
     },
@@ -59,7 +59,7 @@
       "section": "4.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.5": {
-      "digest": "sha256:d6b6148e27f7d1b89029c06c4d006faf",
+      "digest": "sha256:456304c7bac0c549822b15329750a71c",
       "doc": null,
       "section": "4.5"
     },
@@ -69,7 +69,7 @@
       "section": "4.6"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.7": {
-      "digest": "sha256:6b4f596f263f72b5839af9be245eb2e0",
+      "digest": "sha256:7e66a0ab83be67de9f03d7cbe27e07e8",
       "doc": null,
       "section": "4.7"
     },
@@ -84,7 +84,7 @@
       "section": "4.9"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a75.2": {
-      "digest": "sha256:335ddaf343904abfd03b89aeae4ec84b",
+      "digest": "sha256:c5f41d932f896b7c6b65b9ec7d95ea4e",
       "doc": null,
       "section": "5.2"
     },
@@ -109,7 +109,7 @@
       "section": "6.13"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.2": {
-      "digest": "sha256:0602c0c9c2ccb970b8cd068ccc5c53c5",
+      "digest": "sha256:21aefc1dfe2c589e5018031b0e3994f9",
       "doc": null,
       "section": "6.2"
     },
@@ -119,7 +119,7 @@
       "section": "6.3"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.8": {
-      "digest": "sha256:d66f5b1a27f55b41e98a8d03d75ca26a",
+      "digest": "sha256:0dc0bc33ea6e0092222e39c5f864ee07",
       "doc": null,
       "section": "6.8"
     },

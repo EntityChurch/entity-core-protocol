@@ -9,6 +9,42 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — the authorization-path code set says what `permission_denied` is not (0.8.3.7)
+
+No rule changes. §3.3's authorization-path discipline closes the set of codes for a §5.2 DENY of the caller; it now says `permission_denied`, defined at 0.8.3.6 for the handler's own grant, is not on that path and not a member of that set.
+
+### Changed — the handler's own grant has a defined code, and a handler with no body is not implemented (0.8.3.6)
+
+- **`403 permission_denied` is defined** (§3.3) for one failure: the executing handler's own grant is
+  missing or fails §6.8 validation. §6.1 and §6.8 required it and §3.3 never listed it. It is not a
+  spelling of `capability_denied`, which names the caller's capability.
+- **A handler that resolves with no runnable body answers `501 unsupported_operation`** (§6.1) — no
+  bound native body, an `expression_path` naming no entity, or an expression the peer cannot evaluate.
+  Never `404`.
+- **Can break an existing implementation:** a peer answering `404`, or a minted code, for a resolved
+  handler with no body. The extension specifications' compute install refusal for an uncovered caller
+  moves from `permission_denied` to `capability_denied` in the same change.
+
+### Changed — a connect input that fails two rows is refused by the first it can know (0.8.3.5)
+
+§4.7 fixed the code for each handshake failure and was silent on an input failing two. It now
+orders them: pre-admission, unknown operation, connection state, hello structure, `protocols`, then
+the remaining negotiation fields with no order between them. An operation refused by connection state
+has its parameters not evaluated; every other hello field is evaluated only once a protocol version is
+shared. `authenticate` keeps its landed `401 invalid_nonce` for every out-of-state arrival.
+
+- **Can break an existing implementation:** a hello with a disjoint `protocols` set **and** an
+  unsupported `peer_id` key type is now `400 incompatible_protocol`, not `400 unsupported_key_type`.
+  Single-failure inputs are unchanged.
+
+### Fixed — five restatements now agree with the rules they restate (0.8.3.4)
+
+No rule changes. Three places still said `register`'s install path is read from
+`EXECUTE.resource.targets[0]`; §6.2 and the subject rule require
+`effective_targets(EXECUTE.resource, local_peer_id)[0]`, and the three now say so. §3.6's schema
+comments said both scope types are matched by §5.4 `matches_pattern`; `id-scope` is matched literally
+under its own grammar, as the paragraph below the schema already states.
+
 ### Added — the execution-context name for the serve bound (0.8.3.3)
 
 §6.3 names the value `serve_bound` returns for the executing handler `ctx.serve_bound`, the name the
