@@ -168,12 +168,39 @@ the next five close holes through which a caller could reach authority it was no
   `targets: []` and `request_id: ""` are `400 invalid_request`. Under a capability covering the handler
   for another operation, a denied operation is `403 capability_denied`, never `404`. *(0.8.3.27,
   0.8.3.29, 0.8.3.40, 0.8.3.42)*
+- **Before establishment a responder answers one frame, the session's first `authenticate`.** Every other frame,
+  and a `CLOSE` before the `authenticate`, ends the session with no byte. What is pipelined behind the
+  `authenticate` is judged after it is decided: a size or depth refusal behind an accepted one is now coded on the
+  session, and a refused one is closed `CLOSE` first, within a declared deadline that covers its writes (§4.2).
 
 **Introduced and withdrawn within this cycle, so a peer built to `0.8.3` has nothing to change:**
 the per-request `once` field, the `once_max_ms` declaration and their three codes (added at
 0.8.3.27; at-most-once is now the optional `EXTENSION-ONCE`, at 0.8.3.40), and
 `401 not_session_author` (0.8.3.26, retired at 0.8.3.27). A peer built against an intermediate
 revision that implemented either removes it.
+
+### Changed — before establishment, only an `authenticate` the responder can read is answered (0.8.4)
+
+`PROPOSAL-POST-0.8.3.42-A-BEFORE-ESTABLISHMENT-ONLY-AN-AUTHENTICATE-THE-RESPONDER-CAN-READ-IS-ANSWERED`, DRAFT 9.
+`ENTITY-CHANNEL-ECS` 1.2, `ENTITY-CHANNEL-TLS13` 1.3, `ENTITY-CHANNEL-PLAIN` 1.5.
+
+- **§4.2 is the one statement of what a responder answers before establishment**, and §3.3, §4.0, §4.7, §4.10,
+  §4.11, §5.2a, §6.5 and §9 refer to it. It answers one frame: the session's first `authenticate`, received after the
+  responder's first frame and within the size and nesting-depth bounds. Every other frame, and a `CLOSE` received
+  before the `authenticate`, ends the session with no byte.
+- **Can break an existing implementation:** a frame pipelined behind an `authenticate` is judged after the
+  `authenticate` is decided: on the established session if it is accepted, a size or depth refusal included (coded
+  `413` or `400` where `0.8.3.42` ended the session with no byte), and discarded unanswered if it is refused. The responder
+  acts on no byte past the `authenticate` before deciding it, and holds no input past the unit its binding reads whole.
+- **A refused `authenticate` is closed as §4.0 closes a session:** the coded refusal, then `CLOSE`, then a drain that
+  discards what it reads. **The responder MUST end that session within a finite time it declares**, the refusal's and
+  the `CLOSE`'s writes included, counted from no later than its decision.
+- **§4.0:** each binding declares the unit it reads whole and which of its bytes are protection; *no byte* means no
+  transport message. §4.10(g) counts through the `authenticate`'s last byte and that unit's protection, and nothing the
+  unit carries after it. Each channel binding gains its *Read whole* row.
+- **§4.10(f)** is the time to the session's first `authenticate`, no longer a *verified* one.
+- **§9.1 (4d)** is scoped to the hashes the receive boundary reads; a hash in `params` is judged, and named, where its
+  operation reads it. `CORE-PREADMISSION-REFUSAL-1` arm (e) is driven before establishment, and (f) does not bind it.
 
 ### Fixed — a restriction no reading drops, and the second review's rows follow their homes (0.8.3.42)
 
