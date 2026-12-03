@@ -74,11 +74,9 @@ is `h'005f3139…'` — the 33-byte value §7.3 names as the message — and the
 rows down does not use it. Nothing in the fixture related the two categories, which is why a
 construction defect sat inside one artifact unreadable from either side.
 
-**How it surfaced:** `entity-system-conformance` executed the category — the first time any Class-B
-category had been executed rather than read — and reproduced `signature.1–3` over the ECF bytes with a
-decoder and an RFC 8032 Ed25519 of their own writing, while the §7.3 reading completes the live
-handshake on 8 of 8 peers and `entity-core-go` refuses the fixture's reading `401
-authentication_failed`. Two independent codecs, both directions.
+**How it surfaced:** the category was executed — the first time any Class-B category had been executed
+rather than read — and `signature.1–3` reproduce over the ECF bytes, not over the `content_hash` §7.3
+names.
 
 ### What is owed, and by whom
 

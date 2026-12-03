@@ -9,6 +9,114 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — a restriction no reading drops, and the second review's rows follow their homes (0.8.3.42)
+
+`PROPOSAL-POST-0.8.3.41-C-A-RESTRICTION-NO-READING-DROPS-AND-THE-SECOND-REVIEWS-ROWS-FOLLOW-THEIR-HOMES`, DRAFT 7:
+F1–F10, G9–G13 and R12–R27. `ENTITY-CHANNEL-TLS13` 1.2.
+
+- **§6.2 (security, F2):** `revoke` and `configure` are authorized on the path they write — the marker
+  `system/capability/revocations/{hex(token)}` and the entry `system/capability/policy/{peer_pattern}` — whatever
+  `EXECUTE.resource` carries; a refusal is `403 capability_denied`, after `configure`'s classification refusals.
+  Before this a caller allowed to revoke one token could revoke any, and a caller allowed to configure one entry could
+  replace any peer's. The `configure` half is a new requirement.
+- **§5.2, §5.6, §6.3 (security, F8):** a grant entry whose `constraints` carry a key the target handler does not
+  declare is skipped by every function that decides from a grant entry for a handler — `check_permission`,
+  `check_path_permission` and every listing, and `check_grant_covers`, whose target is the handler `handler_path`
+  names. A handler on another peer declares none, so a constrained pre-flight against it denies.
+- **§5.7 (security, F1):** a `delegation_caveats` that is not a map, or a defined caveat not of its declared type,
+  denies the link `403 capability_denied`, as an unknown key does: `no_delegation: 1` no longer reads as permission.
+- **§6.2, §3.3, §3.7, §3.12 (F3, F4):** `register` reads `requested_scope` from the request and installs at the
+  resource's pattern; a `manifest.pattern` that differs from it, byte for byte, is `400 manifest_pattern_mismatch`,
+  and nothing is installed. The manifest's `pattern` is optional.
+- **§6.1, §6.8 (F9):** dispatch-time grant validation gains item 5: a grant carrying `minted_under` is checked against
+  the chain the minting peer kept — still held, every link unrevoked and in its interval, the root's issuance record
+  held — and fails `403 permission_denied`.
+- **§5.4, §5.5 (F10):** chain verification refuses a link with an unmatchable `handlers` or `resources` pattern
+  `403 capability_denied`, with the M3 checks and before any signature.
+- **§5.2, §5.2a, §5.5 (G10, G11):** the chain step has one order. The leaf `grantee` — absent, not decoding or
+  `ZERO_HASH` `401 unresolvable_grantee`; under an unrun format `400`; the wrong width `401`; not the author `403` —
+  then the chain collected once (`400 chain_depth_exceeded`, a `parent` under an unrun format `400`, an unreachable
+  one `403`), then `minted_under`, then the rest. A `ZERO_HASH` leaf `grantee` is `401`, never `403`.
+- **§5.5, §5.7 (G12):** a link whose `created_at` is later than `now + S` is `403 capability_not_yet_valid` whatever
+  its `not_before`, emitted at validity's step, after the chain step and after scope.
+- **§6.3, §9.1 (G9):** a `system/hash` that does not decode is `400 invalid_request` at `put` whatever its format code.
+- **`ENTITY-CHANNEL-TLS13` §1, §2 (G13):** the key exchange group is `X25519MLKEM768` and no other is offered or
+  accepted; a second hybrid group is a revision of the binding. No conformant peer moves.
+- **§3.6, §5.4, §6.3 (F5, F6, F7):** `operations` and `peers` match by the id-scope grammar and an `exclude` by its
+  dimension's rule; an absent field never skips a comparison against another link; the listing filter is
+  `check_caller_path`.
+- **§1.4, §1.7, §3.6, §6.2, §6.10, §6.12, §7, §9.0, §9.1, §9.5, §9.5a (R12–R27):** rows, references and counts follow
+  their homes — among them the capability handler's four status codes, the registration example's install path,
+  section citations in place of line numbers, the type floor's 54 everywhere, §7's pseudocode dispatching on the
+  format code and the `key_type`, and §7's CONFORMANCE class asking for the same `(status, code)`.
+
+**Peers:** authorize `revoke` and `configure` on the path written; apply the `constraints` skip at every reader of a
+grant entry; refuse a mistyped caveat, an unmatchable pattern at verification, and a future `created_at`; answer the
+leaf `grantee` in the chain step's order; check a stored grant's `minted_under` at dispatch; take the install path
+from the resource.
+
+### Fixed — the rows follow their homes, and six inputs get one answer (0.8.3.42)
+
+`PROPOSAL-POST-0.8.3.41-B-THE-ROWS-FOLLOW-THEIR-HOMES-AND-SIX-INPUTS-GET-ONE-ANSWER`, DRAFT 11: R1–R11, R28, G1–G5, G7
+and G14. G6 (a peer with no trustworthy clock) is not in this release. `ENTITY-CHANNEL-PLAIN` 1.4.
+
+- **§5.1, §5.2, §5.5, §5.8, §6.5 (security, G7):** a request's capability chain — its links, the identities of its
+  granters, signers and grantees, and the signatures over its links — is verified from what the request carries and
+  from nowhere else. That the peer's store holds a link admits it for no request. `verify_request` collects the chain
+  once, over `included`, and `check_creator_authority` no longer reads the store. Before this, collecting the chain
+  over the store told a caller whether the peer held a deep chain under a hash it named.
+- **§1.2, §4.11, §5.1, §5.2, §5.2a, §5.5 (G4):** an `author`, a `capability`, or an address inside the chain under a
+  format the peer does not run is refused `400 unsupported_content_hash_format`, named, where it is resolved, never
+  read as a miss. Every listed signer of a multi-granter is tested. A candidate signature's `signer` is only compared,
+  and is ignored, not refused. The boundary's format test covers every `content_hash` and `included` key.
+- **§4.2, §4.7, §4.10, §4.11, §6.5 (G1):** *ends the session with no frame* means no byte: no `CLOSE`, the transport
+  ends. Before establishment only an `authenticate`, by its `uri` and `operation`, is answered; every other frame,
+  and any frame past the size or nesting-depth bound, ends the session with no byte.
+- **§4.10 (i) (G14):** a dialer's establishment, every transport profile it tries and resolving the counterpart's
+  address included, is finite and declared (RECOMMENDED 10 s). Past it every dispatch waiting on it fails, answering
+  as its own dial would have.
+- **§3.3, §4.11 (G2):** a response that names its request carries that request's `request_id`; a refusal that names
+  none carries the `request_id` it read if that is text, otherwise `""`.
+- **§4.2a, §9.4 (G3):** a core peer does not refuse a request because it repeats one it has answered.
+- **§6.7 (R10):** the masking option is normative. Under a presented capability that covers the handler for another
+  operation, a denied operation is `403 capability_denied`, never `404`; consistency is per caller and capability.
+- **§6.3 (R28):** `get` in hash mode returns a `system/hash` entity whose `data` is the hash, a byte string.
+- **§4.0a, §4.4, §4.7, §9.1, §9.3, §9.5a, `ENTITY-CHANNEL-PLAIN` §4, §7 (R1–R9, G5):** rows and references follow
+  their homes: the `key_types` row states both halves of §4.5's MUST; the broken copy's chain-signature arm is
+  `403 capability_denied`; *"no leading slash"* leaves path validation; §4.7 step 4 judges the operation's params
+  type; a refusal on an established session ends nothing; a frame cut by a `CLOSE` is not a truncated frame; and
+  each drive names how it is reached.
+- **R11:** normative text no longer records which implementations did what. Each rule those sentences sat beside is
+  unchanged. `ENTITY-CBOR-ENCODING` 1.18 and `ENTITY-NATIVE-TYPE-SYSTEM` 4.14 carry the same removal.
+
+**Peers:** read a request's chain from `included` alone; refuse an unrun-format address by name; send no byte when
+refusing before establishment outside an `authenticate`; bound every dial; copy `request_id`.
+
+### Fixed — the zero hash has one spelling, and a present `expected_hash` never writes unconditionally (0.8.3.42)
+
+`PROPOSAL-POST-0.8.3.41-A-THE-ZERO-HASH-HAS-ONE-SPELLING-AND-A-PRESENT-EXPECTED-HASH-NEVER-WRITES-UNCONDITIONALLY`,
+DRAFT 6: Z1–Z4 and Z6. Z5 and Z7 are changes to `EXTENSION-SUBSCRIPTION` and `EXTENSION-TREE`, published separately.
+
+- **§1.2 (security):** `ZERO_HASH` is the 33-byte value `0x00` followed by 32 zero bytes, recognized by value before
+  any format test. No other byte string is the zero hash. Before this, nothing defined its bytes, and *"empty/all-zero"*
+  admitted several spellings that peers read differently.
+- **§3.9 (security):** a present `expected_hash` is always a condition. `ZERO_HASH` or a present null is CAS-create:
+  the put succeeds only if the path is unbound, else `409 hash_mismatch`. A value that is not a well-formed
+  `system/hash` is `400 invalid_params`, or `400 unsupported_content_hash_format` under a format the peer does not run.
+  Before this, a null read as absent made a request to create an unconditional overwrite.
+- **§1.3:** a received null is equivalent to absent as a **MUST** (was SHOULD), except where a field's definition says
+  what null means. A zero value (`0`, `""`, `[]`, `{}`, `false`) is a present value, never read as absent, and an
+  enumerated field given a value outside its set is `400 invalid_params` in a request's `params`.
+  `ENTITY-NATIVE-TYPE-SYSTEM` 4.14 §2.4 says the same.
+- **Pinned values:** `get` with `limit: 0` returns no entries; `system/transport.channel: ""` names no binding and is
+  not dialed.
+- **§3.1, §4.11, §9.1:** an `included` that is null is refused as an empty one is, `400 invalid_request` with no
+  `request`. `ENTITY-CBOR-ENCODING` 1.18 §5.3 says the same.
+- **§3.6, §5.2, §5.5, §6.3, §9.5a:** "the zero hash" reads `ZERO_HASH` (§1.2). No rule at those sites changes.
+
+**Peers:** recognize exactly one zero-hash spelling; treat a present null `expected_hash` as CAS-create, and refuse a
+malformed one. A peer that read a zero value, or a null `included`, as absent moves.
+
 ### Fixed — one live handshake token is keyed on the record (0.8.3.41)
 
 `PROPOSAL-POST-0.8.3.39-B-ONE-LIVE-HANDSHAKE-TOKEN-IS-KEYED-ON-THE-RECORD-AND-ONCE-SURVIVES-A-CLOCK-THAT-STEPS-BACK`,

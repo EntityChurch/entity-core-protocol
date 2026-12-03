@@ -1,6 +1,6 @@
 # Entity Channel Binding — `plain`
 
-**Version**: 1.3
+**Version**: 1.4
 **Status**: Active
 **Kind**: normative-spec
 **Authority**: binding
@@ -51,7 +51,7 @@ Each peer's session proof signs this value as its `binding`, names this binding 
 1. **Named, never negotiated.** A dialer speaks `plain` only to an address whose `channel` is `"plain"` (`ENTITY-CORE-PROTOCOL.md` §3.13, §4.0a).
 2. **Never a fallback.** A dialer whose `ecs` or `tls13` connection fails never redials with `plain`.
 3. **Accepted only by configuration.** A responder accepts `"ECP"` only if its operator enabled `plain`; otherwise it closes with no byte. Publishing a `plain` address is that responder's consent; dialing it is the dialer's.
-4. **Recorded.** Both ends' proofs carry `channel: "plain"`, and `system/connection.parameters.channel` records it (`ENTITY-CORE-PROTOCOL.md` §3.13).
+4. **Recorded.** Both ends' proofs carry `channel: "plain"`, and a peer that keeps `system/connection` records (`ENTITY-CORE-PROTOCOL.md` §3.13, a SHOULD) records it in `parameters.channel`.
 5. **The core's object-level protections are what protect the session.** A peer that offers or dials `plain` signs every response and verifies every response it receives (`ENTITY-CORE-PROTOCOL.md` §3.3), requires `expires_at` on every authored request it serves over it (`ENTITY-CORE-PROTOCOL.md` §4.2a), and refuses a session proof without `channel` and `declarations` (`ENTITY-CORE-PROTOCOL.md` §4.6).
 6. **A trustworthy clock at both ends.** Every authored request on `plain` carries `expires_at`, and a peer that cannot judge one serves none of them. A constrained device uses `plain` only if it keeps time. `plain` itself stores nothing.
 
@@ -80,3 +80,5 @@ The ordinary deployment of `plain` is inside a TLS connection something else pro
 ## 7. Conformance
 
 A peer that implements this binding implements §2 to §4. Beyond the checks that run over every binding (`ENTITY-CORE-PROTOCOL.md` §9), a check set drives: `"ECP"` at a responder that has not enabled `plain` → close with no byte; an `ecs` dialer whose connection fails never redials `plain`; a responder proof replayed from an earlier `plain` connection → the initiator's check fails (C-0); an authored request with no `expires_at` → refused; a response altered in transit → discarded; a forged `CLOSE` → outstanding requests end outcome-unknown, never *not admitted*; the known-answer vector of §2; and an HTTP request line or any other foreign opening at a responder that serves `plain` → closed at the first byte that fits no binding it serves, with no byte sent.
+
+**How the dial and in-transit drives are reached.** No core operation makes a peer dial or close, so the two dial drives above — an `ecs` dialer that never redials `plain`, and a responder proof replayed at the initiator — are **host-seam** checks (`GUIDE-CONFORMANCE` §7, *host-seam check*). *A response altered in transit* and *a forged `CLOSE`* are driven over the wire, through the outbound seam every peer provides (`ENTITY-CORE-PROTOCOL.md` §6.13(b); `GUIDE-CONFORMANCE` §7a `dispatch-outbound`).

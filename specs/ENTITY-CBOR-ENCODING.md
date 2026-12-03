@@ -1,6 +1,6 @@
 # Entity CBOR Encoding Specification
 
-**Version**: 1.17
+**Version**: 1.18
 **Status**: Active
 
 This specification defines the encoding format for the Entity Core Protocol. All compliant implementations MUST follow this specification to ensure interoperability.
@@ -189,7 +189,7 @@ WRONG: 18 01     # Value 1 with unnecessary length byte
 
 **Rule 2: Map keys sorted by encoded length, then lexicographically**
 
-> **This is RFC 8949 §4.2.3 (*Length-First Map Key Ordering*), not RFC 8949 §4.2.1.** RFC 8949 §4.2.1's core deterministic requirement sorts keys in the *bytewise* lexicographic order of their encodings, with no length precedence, and **this corpus does not use it.** `ENTITY-CORE-PROTOCOL.md` §1.3 is the normative home of the ordering; this rule is its encoding-side restatement. The two orderings coincide for pure text keys and diverge for keys of different CBOR major types. ⚠ **Check which ordering your CBOR library's "canonical" mode implements — they differ, and the difference is invisible until a mixed-type key appears.** A library implementing RFC 7049 canonical form sorts length-first and agrees with this rule; one implementing RFC 8949 §4.2.1's core deterministic requirement sorts bytewise and does not. Python `cbor2`'s `canonical=True` has been measured against the discriminating pair below and is **length-first**, so it conforms; that is one library and is not a statement about any other. *(v1.8 — this section's header and Appendix E's `map_keys` cell both cited RFC 8949 §4.2.1 while every normative home in the corpus states length-first. Reported as `F22`.)*
+> **This is RFC 8949 §4.2.3 (*Length-First Map Key Ordering*), not RFC 8949 §4.2.1.** RFC 8949 §4.2.1's core deterministic requirement sorts keys in the *bytewise* lexicographic order of their encodings, with no length precedence, and **this corpus does not use it.** `ENTITY-CORE-PROTOCOL.md` §1.3 is the normative home of the ordering; this rule is its encoding-side restatement. The two orderings coincide for pure text keys and diverge for keys of different CBOR major types. ⚠ **Check which ordering your CBOR library's "canonical" mode implements — they differ, and the difference is invisible until a mixed-type key appears.** A library implementing RFC 7049 canonical form sorts length-first and agrees with this rule; one implementing RFC 8949 §4.2.1's core deterministic requirement sorts bytewise and does not. *(v1.8 — this section's header and Appendix E's `map_keys` cell both cited RFC 8949 §4.2.1 while every normative home in the corpus states length-first.)*
 
 ```
 Input:  {"bb": 1, "a": 2, "ccc": 3}
@@ -319,7 +319,7 @@ Content hashes encode BOTH the encoding format and hash algorithm. This enables 
 - **Code 0xFF is never allocatable on this axis.** A `0xFF` byte has its LEB128 continuation bit set, so it can never be a complete single-byte varint. `ENTITY-CORE-PROTOCOL.md` §1.2 states this reservation on the `content_hash_format` axis and §1.5 on the `key_type` axis.
 - There is **no escape-hatch code and none is needed**: the varint encoding extends past 0x7F without a wire-format break, so the allocation space is not bounded at 254.
 
-*(v1.8 — this table transposed `0x03` and `0x04` against `ENTITY-CORE-PROTOCOL.md` §1.2, marked `0x01` Reserved after it had been cross-impl validated, omitted `0x05`–`0x09` and the experimental range, and reserved `0xFF` "for an extension mechanism if >254 formats needed". That escape hatch is only coherent for a fixed one-byte field, which is the tell: this table and §4.5's `OCTET` grammar were one artifact of the design that preceded the varint reframing, and the transposition rode along with it. Reported as `F20`, with the consequence stated precisely — a peer advertising `"ecfv1-blake3"` hashes under a different code depending on which document it read. Latent rather than live: `0x00` is the only production code and both transposed codes are pre-production.)*
+*(v1.8 — this table transposed `0x03` and `0x04` against `ENTITY-CORE-PROTOCOL.md` §1.2, marked `0x01` Reserved after it had been cross-impl validated, omitted `0x05`–`0x09` and the experimental range, and reserved `0xFF` "for an extension mechanism if >254 formats needed". That escape hatch is only coherent for a fixed one-byte field, which is the tell: this table and §4.5's `OCTET` grammar were one artifact of the design that preceded the varint reframing, and the transposition rode along with it. The consequence: a peer advertising `"ecfv1-blake3"` hashes under a different code depending on which document it read. Latent rather than live: `0x00` is the only production code and both transposed codes are pre-production.)*
 
 ### 4.4 Hash String Representation
 
@@ -358,7 +358,7 @@ digest = *OCTET                  ; length determined by format
 
 **The format code is a multicodec-style LEB128 varint, never a fixed octet (normative).** Codes 0–127 encode as a single byte with no continuation bit set; codes ≥ 128 extend to two or more bytes, the continuation bit set on each non-final byte. Every currently allocated code is below 0x80, so its on-wire encoding is byte-for-byte identical to a one-byte fixed-width field — but a decoder MUST read the leading bytes as a varint, because a code beyond 0x7F is a normal multi-byte sequence and not an error. The encoding is minimal: an encoder emits the minimal varint and a decoder refuses any other — a varint of more than one byte whose final byte is `0x00`, or of more than nine bytes, is malformed. `ENTITY-CORE-PROTOCOL.md` §7.3 is the normative home of the varint encoding and §1.2 of the registry it indexes.
 
-*(v1.8 — this grammar read `format-code = OCTET`, the fixed-width form that preceded the varint reframing. Appendix E, which is this specification's own normative conformance contract, already required the varint reading and mandates a vector with `format_code ≥ 0x80` — a value an `OCTET` grammar cannot express — so the document contradicted itself and the half that is executable was the correct one. Reported as the second half of `F20`.)*
+*(v1.8 — this grammar read `format-code = OCTET`, the fixed-width form that preceded the varint reframing. Appendix E, which is this specification's own normative conformance contract, already required the varint reading and mandates a vector with `format_code ≥ 0x80` — a value an `OCTET` grammar cannot express — so the document contradicted itself and the half that is executable was the correct one.)*
 
 **Example (ecfv1-sha256):**
 ```cbor
@@ -461,7 +461,8 @@ Messages are wrapped in envelopes:
 envelope = {
   "root": entity,
   "included": { hash-bytes => entity, ... }  ; keyed by content hash; absent when it
-                                              ;   has no entries, never written empty
+                                              ;   would be null or have no entries,
+                                              ;   never written null or empty (1.18)
 }
 
 entity = {
@@ -874,7 +875,7 @@ Decoders MUST:
 
 **Detection.** §10.3's rule is this refusal's mechanism, not an alternative to it: re-encode to ECF and **compare**, per §5.4's *(a)* precondition — *"receipt validation is a strict ECF re-encode-and-compare, so an accepted entity's canonical encoding provably equals its received bytes."* A difference is the non-canonical frame. Note that hash validation alone does **not** detect this: a sender that encodes non-canonically while computing its `content_hash` over the canonical form produces a hash that verifies.
 
-*(v1.8 — items 1 and 2 read "Accept any valid CBOR (not just deterministic)" and "Preserve unknown tags". Both are the pre-Option-B design: §6.3's own heading names the option that replaced tag preservation with rejection, and item 1 contradicted `ENTITY-CORE-PROTOCOL.md` §1.11(b) at `MUST` level in a section titled Decoder Requirements — the section an implementer reads when writing the decoder. Reported as `F21`, filed `disputed` because the corpus had no vector either way. The packet named §5.2 and §10.3 alongside this section; neither is in conflict — §5.2 is about what to hash and §10.3 is this refusal's detection mechanism — so the fork was between this section and §1.11 alone.)*
+*(v1.8 — items 1 and 2 read "Accept any valid CBOR (not just deterministic)" and "Preserve unknown tags". Both are the pre-Option-B design: §6.3's own heading names the option that replaced tag preservation with rejection, and item 1 contradicted `ENTITY-CORE-PROTOCOL.md` §1.11(b) at `MUST` level in a section titled Decoder Requirements — the section an implementer reads when writing the decoder. §5.2 and §10.3 are not in conflict with it — §5.2 is about what to hash and §10.3 is this refusal's detection mechanism — so the fork was between this section and §1.11 alone.)*
 
 ### 9.3 Hash Requirements
 
@@ -904,7 +905,7 @@ Content-addressed storage implementations:
 
 ### 9.5 Interoperability Testing
 
-Implementations MUST pass the shared test vector suite before deployment. **The normative conformance contract is `Appendix E`**, whose fixture file this specification's header declares; Appendix A is an informative set of worked examples. *(v1.8 — this line pointed at Appendix A, which has not been the contract since Appendix E was written. Reported as part of `F25`.)*
+Implementations MUST pass the shared test vector suite before deployment. **The normative conformance contract is `Appendix E`**, whose fixture file this specification's header declares; Appendix A is an informative set of worked examples. *(v1.8 — this line pointed at Appendix A, which has not been the contract since Appendix E was written.)*
 
 ---
 
@@ -1351,9 +1352,9 @@ The appendix covers two scopes:
 
 | Category | Coverage | Kind |
 |---|---|---|
-| **`float`** | Rule 4 minimization (f16/f32/f64 boundaries); Rule 4a special floats (NaN, ±Inf, ±0, subnormal min). Initial seed: 14 vectors from Python's W2 verification battery — 4 large-magnitude parametrized + 7 small-magnitude specials + 3 non-f16-representable. The appendix may grow to add explicit subnormal vectors as Python's battery extends. | `encode_equal` |
+| **`float`** | Rule 4 minimization (f16/f32/f64 boundaries); Rule 4a special floats (NaN, ±Inf, ±0, subnormal min). Initial seed: 14 vectors — 4 large-magnitude parametrized + 7 small-magnitude specials + 3 non-f16-representable. The appendix may grow to add explicit subnormal vectors. | `encode_equal` |
 | **`int`** | Major-type-0/1 minimization at boundaries: 0, 23, 24, 255, 256, 65535, 65536, 2³¹, 2³²-1, 2³², 2⁶³-1, 2⁶³, and signed analogs (-1, -24, -25, -256, …). | `encode_equal` |
-| **`map_keys`** | **RFC 8949 §4.2.3 length-first** key ordering (§4.1 Rule 2) — **not** RFC 8949 §4.2.1's bytewise ordering, which this corpus does not use: pure text keys, pure byte keys, mixed (text + byte) keys, large keys near length-prefix boundaries, identical-prefix keys. **At least one vector MUST discriminate the two orderings** — its key set MUST sort differently under RFC 8949 §4.2.3 than under RFC 8949 §4.2.1, which requires two keys of different CBOR major types whose length order and head-byte order disagree (a short text key against a longer byte-string key is the minimal shape; `h'0000000000'` sorts *after* `"a"` under RFC 8949 §4.2.3 and *before* it under RFC 8949 §4.2.1). Pure-text vectors can never discriminate: a text head byte is monotonic in the string's length, so on that domain length-first is a refinement of bytewise rather than a different order. *(v1.8 — this cell cited RFC 8949 §4.2.1, which mandates the ordering the corpus does not use, in the one place a vector author reads. Library "canonical" modes split on exactly this axis — RFC 7049 canonical is length-first and conforms, RFC 8949 §4.2.1 core-deterministic is bytewise and does not — so an implementation that inherits the wrong one is silently non-conformant on mixed-type keys, and without a discriminating vector the corpus cannot fail it. Reported as `F22`, whose characterization of the RFC was checked and is correct.)* | `encode_equal` |
+| **`map_keys`** | **RFC 8949 §4.2.3 length-first** key ordering (§4.1 Rule 2) — **not** RFC 8949 §4.2.1's bytewise ordering, which this corpus does not use: pure text keys, pure byte keys, mixed (text + byte) keys, large keys near length-prefix boundaries, identical-prefix keys. **At least one vector MUST discriminate the two orderings** — its key set MUST sort differently under RFC 8949 §4.2.3 than under RFC 8949 §4.2.1, which requires two keys of different CBOR major types whose length order and head-byte order disagree (a short text key against a longer byte-string key is the minimal shape; `h'0000000000'` sorts *after* `"a"` under RFC 8949 §4.2.3 and *before* it under RFC 8949 §4.2.1). Pure-text vectors can never discriminate: a text head byte is monotonic in the string's length, so on that domain length-first is a refinement of bytewise rather than a different order. *(v1.8 — this cell cited RFC 8949 §4.2.1, which mandates the ordering the corpus does not use, in the one place a vector author reads. Library "canonical" modes split on exactly this axis — RFC 7049 canonical is length-first and conforms, RFC 8949 §4.2.1 core-deterministic is bytewise and does not — so an implementation that inherits the wrong one is silently non-conformant on mixed-type keys, and without a discriminating vector the corpus cannot fail it.)* | `encode_equal` |
 | **`length`** | Definite vs indefinite encoding: arrays/maps/strings/bytes at length boundaries (0, 23, 24, 255, 256, 65535, 65536). Canonical MUST be definite-length; this category confirms the *absence* of indefinite-length output for any canonical input. | `encode_equal` |
 | **`primitive`** | bool, null, primitive boundaries; empty containers; mixed-primitive maps. | `encode_equal` |
 | **`nested`** | Composite shapes exercising deep nesting + mixed types: entities with `included` maps, hash-keyed maps, the `system/envelope` carrier shape. | `encode_equal` |
@@ -1409,19 +1410,19 @@ Each implementation runs:
 
 **v1 publication procedure.**
 
-1. The architecture team authors the `.diag` source — `id`, `description`, `kind`, and (for `encode_equal`) `input`. The `canonical` field is left unfilled at this stage.
+1. The specification's authors write the `.diag` source — `id`, `description`, `kind`, and (for `encode_equal`) `input`. The `canonical` field is left unfilled at this stage.
 2. Each conformant impl loads the `.diag` (or the `.cbor` build-script output of it), runs every `input` through its canonical ECF encoder, and emits a per-vector `(id, bytes)` pair.
-3. The architecture team diffs the emitted bytes across all impls. v1 is locked when every impl produces byte-identical output for every `encode_equal` vector.
+3. The emitted bytes are diffed across all impls. v1 is locked when every impl produces byte-identical output for every `encode_equal` vector.
 4. Any pre-publication divergence is triaged: either an impl bug (fixed in the impl) or a spec ambiguity (fixed in the spec; vector retried). Bytes are not chosen by majority vote — the spec arbitrates.
 5. Once locked, the `canonical` field is populated with the converged bytes; the `.cbor` build script regenerates from `.diag`; the fixture is committed at the canonical path.
 
 The cross-impl conformance loop, including the validate-peer-driven harness and the divergence-handling protocol, is described in `GUIDE-CONFORMANCE.md`.
 
-`decode_reject` vectors do not require encoder cross-blessing — their `canonical` field is an intentionally non-canonical wire byte sequence, authored directly by the architecture team and validated only by the rejection behavior each impl's decoder produces.
+`decode_reject` vectors do not require encoder cross-blessing — their `canonical` field is an intentionally non-canonical wire byte sequence, authored directly by the specification's authors and validated only by the rejection behavior each impl's decoder produces.
 
 ### E.5 Growth policy
 
-- **Any new spec feature that introduces a new CBOR construct** (a future-whitelisted tag, a big int, a new container) MUST land with corresponding vectors in the same change. No exceptions; this is the conformance-coverage discipline that prevents latent encoder corners from going undetected (the W2 pattern, where cbor2's float16 gap stayed latent for months until the first float-carrying entity exposed it).
+- **Any new spec feature that introduces a new CBOR construct** (a future-whitelisted tag, a big int, a new container) MUST land with corresponding vectors in the same change. No exceptions; this is the conformance-coverage discipline that prevents latent encoder corners from going undetected.
 - **Any new cross-impl divergence found in production** MUST be reduced to a vector and added to the appendix. The vector is the artifact-of-record; the bug report points at it.
 - **The vector set is versioned** with the appendix. Implementations cite which version they pass. New vectors are additive; old vectors don't change.
 

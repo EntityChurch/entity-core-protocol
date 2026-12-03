@@ -1,6 +1,6 @@
 # Entity Channel Binding — `tls13`
 
-**Version**: 1.1
+**Version**: 1.2
 **Status**: Active
 **Kind**: normative-spec
 **Authority**: binding
@@ -22,13 +22,13 @@ This specification defines `tls13`: TLS 1.3 (RFC 8446) over an ordered byte stre
 | **Protection of a transport message** | `len16 ‖ message` in the TLS application data stream (§3) |
 | **Largest `DATA` body** | **65,534 bytes**. A receiver MAY lower the TLS record size, which does not lower this body (§3) |
 | **Cost before establishment** | One full TLS 1.3 handshake, counted from its first byte against `ENTITY-CORE-PROTOCOL.md` §4.10 (g), within the 64 KiB that section recommends |
-| **Agility** | By group, within §2's constraint |
+| **Agility** | By revision of this binding (§2) |
 
 **QUIC is not this binding.** QUIC uses TLS 1.3's handshake but not its record layer, so a mapping onto QUIC is a binding of its own (`ENTITY-CORE-PROTOCOL.md` §4.0a).
 
 ## 2. The handshake `[MUST]`
 
-- **The key exchange group is a hybrid post-quantum group, `X25519MLKEM768`, and no classical-only group is offered.** After the handshake each end reads the negotiated group and **ends the connection if it is not the hybrid group**: a configured preference is not a verified outcome, and a stack with a looser default policy would otherwise land a classical group silently.
+- **The key exchange group is `X25519MLKEM768`, and no other group is offered or accepted.** It is a hybrid post-quantum group, and a second hybrid group is a revision of this binding, not a peer's choice. After the handshake each end reads the negotiated group and **ends the connection if it is not `X25519MLKEM768`**: a configured preference is not a verified outcome, and a stack with a looser default policy would otherwise land a classical group silently.
 - **Early data (0-RTT) is refused.** TLS 1.3 early data is replayable by design (RFC 8446, Section 8). A server that receives a ClientHello offering early data MAY reject the early data and continue the handshake, or MAY abort it; both are conformant, and a check accepts either. No conformant initiator can observe the difference, because it never offers a PSK (below), and early data needs one.
 - **A peer never completes a resumed handshake.** A client offers no PSK and keeps no ticket; a server accepts no PSK offered, so every connection is a full handshake. A server whose stack issues a ticket anyway is conformant: a ticket nobody can redeem is not resumption. Resumption would cost a ticket store, a second handshake mode, and, as `psk_ke`, forward secrecy (C-1); peer authentication re-proves identity on every connection regardless.
 - **ALPN `entity-core/1` is required at both ends**; an absent or different protocol ends the connection, so a TLS endpoint serving other protocols cannot be confused with this one.

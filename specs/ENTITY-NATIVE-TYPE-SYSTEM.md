@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.13
+**Version**: 4.14
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -126,7 +126,7 @@ Entities MAY contain fields not defined in the type. Unknown fields MUST be pres
 **`ENTITY-CORE-PROTOCOL.md` §2.10 states the open-type rule and its rationale.**
 **`ENTITY-CBOR-ENCODING.md` §5.4 is the canonical home of the preservation contract itself.**
 
-**Null vs absent:** When a field-spec has `"optional": true`, the field SHOULD be absent from the entity (key not present in the map) rather than present with a null value. Absent and null produce different CBOR bytes and therefore different content hashes. Validators SHOULD treat null values on optional fields as equivalent to absent for validation purposes.
+**Null vs absent:** When a field-spec has `"optional": true`, the field SHOULD be absent from the entity (key not present in the map) rather than present with a null value. Absent and null produce different CBOR bytes and therefore different content hashes. Validators MUST treat null values on optional fields as equivalent to absent for validation purposes, except where the field's definition says what null means (ENTITY-CORE-PROTOCOL.md §1.3, §3.9 `expected_hash`). A zero value (`0`, the empty string, an empty array or map, `false`) is a present value and is never read as absent (ENTITY-CORE-PROTOCOL.md §1.3).
 
 See ENTITY-CORE-PROTOCOL.md §1.3 for the full rationale — including that a received null MUST be preserved on forward, which is the entity-fidelity contract applied to this distinction.
 
@@ -203,7 +203,7 @@ Implementations **MUST NOT** wrap primitive or named-type values as entity envel
 
 Both forms are encoded in canonical ECF (`ENTITY-CBOR-ENCODING.md`); the entity-envelope form has additional structural keys, the bare-value form does not. **The same bytes-on-the-wire rule applies to both: the encoder MUST emit canonical ECF for whichever shape the field-spec declares.** Cross-impl divergence on this rule causes silent interop failure — receivers reading a field as one shape when the sender encoded the other will see field-not-found / unexpected-shape errors rather than a clear "wire shape mismatch" diagnostic. The rule is therefore normatively pinned here for both encoders and decoders.
 
-The present section consolidates this convention (the `core/entity` entity-envelope marker) into the normative type-system text and pins the `array_of` / `map_of` clarification surfaced by the EXTENSION-TYPE v1.1 cross-impl Phase 1 closeout.
+The present section consolidates this convention (the `core/entity` entity-envelope marker) into the normative type-system text and pins the `array_of` / `map_of` clarification.
 
 ---
 
@@ -416,7 +416,7 @@ The complete set of 14 bootstrap types:
 | 14 | `system/peer-id` | Peer identity (Base58-encoded) |
 | — | `entity` | Structural root type (`{type, data}`); content_hash derived per ECF. **Primordial — not one of the 14 numbered bootstrap types:** bare `entity` precedes the namespacing entirely and co-arises with the type system (§2.7.1, §3.1.1), so it is bootstrapped *with* the type machinery rather than counted among the namespaced bootstrap types. |
 
-Implementations MUST treat these 14 types as built-in. They MUST be recognized without tree lookup and MUST be populated in the entity tree at startup. Bare `entity` (the un-numbered primordial row above) is likewise recognized without tree lookup, but as the co-arising structural root (§3.1.1), not as one of the 14 namespaced bootstrap types — which is why the count is 14, not 15. Every `peer_id`-typed field in this document resolves to the canonical core type **`system/peer-id`**, which is a **core protocol primitive** — it is used in the connect handshake before any extension loads and is **not** an identity-extension type, so it does not live under the `system/identity/` namespace (0.8.1, F37). *(0.8.2.29 — this sentence named `system/peer.peer_id` at §10.1 / Appendix B as its examples. That field does not exist and MUST NOT: see §10.1. The type is unaffected and is still carried by the connect `authenticate` entity, `system/connection` and the `system/peer/status` family, which are its live holders.)*
+Implementations MUST treat these 14 types as built-in. They MUST be recognized without tree lookup and MUST be populated in the entity tree at startup. Bare `entity` (the un-numbered primordial row above) is likewise recognized without tree lookup, but as the co-arising structural root (§3.1.1), not as one of the 14 namespaced bootstrap types — which is why the count is 14, not 15. Every `peer_id`-typed field in this document resolves to the canonical core type **`system/peer-id`**, which is a **core protocol primitive** — it is used in the connect handshake before any extension loads and is **not** an identity-extension type, so it does not live under the `system/identity/` namespace (0.8.1). *(0.8.2.29 — this sentence named `system/peer.peer_id` at §10.1 / Appendix B as its examples. That field does not exist and MUST NOT: see §10.1. The type is unaffected and is still carried by the connect `authenticate` entity, `system/connection` and the `system/peer/status` family, which are its live holders.)*
 
 ### 4.5 system/hash
 
@@ -1746,7 +1746,7 @@ The target path is carried by `execute.resource`, not params. Trailing `/` or em
 |-------|-------------|
 | `tree_id` | Target tree identifier (optional; default tree if absent) |
 | `mode` | `"entity"` (default) or `"hash"` — whether to return full entity or just hash. Ignored for listings. |
-| `limit` | Maximum entries to return for listings. Default: implementation-defined. |
+| `limit` | Maximum entries to return for listings. `0` returns no entries. Default: implementation-defined. |
 | `offset` | Skip this many entries for listings. Default: 0. Entries ordered lexicographically by path segment. |
 
 #### 10.9.4 system/tree/put-request
