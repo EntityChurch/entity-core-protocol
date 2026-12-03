@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.9
+**Version**: 4.11
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -488,7 +488,7 @@ Encoding is unchanged — `system/tree/path` extends `primitive/string`, so it e
 - URI form: strip `entity://` prefix, validate remaining path per absolute rules.
 - Absolute: first segment after `/` MUST be a valid peer_id (Base58, >= 46 chars; 46 is the minimum, an Ed25519 identity-form peer_id) in the one form `ENTITY-CORE-PROTOCOL` §1.5 admits for its `key_type`. No empty segments. No trailing `/`.
 - Peer-relative: no leading `/`. No empty segments. No trailing `/`. MUST NOT start with `./` or `../` (reserved for future directory-relative semantics).
-- All forms: MUST NOT contain null bytes. Segments starting with `.` are valid (e.g., `.gitignore`).
+- All forms: MUST NOT contain a control character — U+0000 to U+001F, or U+007F (`ENTITY-CORE-PROTOCOL` §1.4). Segments starting with `.` are valid (e.g., `.gitignore`).
 
 The type extension (EXTENSION-TYPE.md) MAY add further value constraints.
 
@@ -1502,7 +1502,6 @@ Proves authorship or approval of an entity. Signatures point TO the content they
     "fields": {
       "target":    {"type_ref": "system/hash"},
       "signer":    {"type_ref": "system/hash"},
-      "algorithm": {"type_ref": "primitive/string"},
       "signature": {"type_ref": "primitive/bytes"}
     }
   }
@@ -1513,8 +1512,9 @@ Proves authorship or approval of an entity. Signatures point TO the content they
 |-------|-------------|
 | `target` | Content hash of the signed entity — the full `system/hash` value, format code ‖ digest. **These are the signed bytes** (ENTITY-CORE-PROTOCOL.md §7.3). |
 | `signer` | Hash of signer's identity entity |
-| `algorithm` | Signature algorithm (e.g., `"ed25519"`). See ENTITY-CORE-PROTOCOL.md §3.5 for signature model. |
 | `signature` | Raw signature bytes |
+
+**There is no `algorithm` field (0.8.3.31).** The verifier is the signer's `key_type`, which the signer's identity binds; a received `system/signature` that still carries the member is decoded under MUST-ignore and nothing reads it. **ENTITY-CORE-PROTOCOL.md §3.5 is the normative home and this sentence is a restatement.**
 
 The signature is computed over the target entity's **full `content_hash`** — format code ‖ digest, the same bytes the `target` field carries. **ENTITY-CORE-PROTOCOL.md §7.3 is the normative home and this sentence is a pointer, not a second statement of the rule**; where they differ, §7.3 governs. *(0.8.2.26 — this read "the target entity's content hash **digest** bytes", which is the hash without its format code, while citing §7.3, which specifies the hash with it. An unmarked restatement drifted by one field from the authority named in its own sentence, and because the divergence was a prefix rather than a different value it read as agreement to every reviewer who did not count bytes.)*
 
@@ -2469,7 +2469,6 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
     "fields": {
       "target":    {"type_ref": "system/hash"},
       "signer":    {"type_ref": "system/hash"},
-      "algorithm": {"type_ref": "primitive/string"},
       "signature": {"type_ref": "primitive/bytes"}
     }
   }

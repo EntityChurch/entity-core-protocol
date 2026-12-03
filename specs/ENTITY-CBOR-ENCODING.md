@@ -1,6 +1,6 @@
 # Entity CBOR Encoding Specification
 
-**Version**: 1.16
+**Version**: 1.17
 **Status**: Active
 
 This specification defines the encoding format for the Entity Core Protocol. All compliant implementations MUST follow this specification to ensure interoperability.
@@ -296,7 +296,7 @@ Content hashes encode BOTH the encoding format and hash algorithm. This enables 
 
 | Code | Name | Encoding | Algorithm | Digest Size | Status |
 |------|------|----------|-----------|-------------|--------|
-| 0x00 | ecfv1-sha256 | ECF v1 | SHA-256 | 32 bytes | **Production (Required)** |
+| 0x00 | ecfv1-sha256 | ECF v1 | SHA-256 | 32 bytes | **Production** (the floor, `[MUST · reach]`, `ENTITY-CORE-PROTOCOL.md` §1.2a) |
 | 0x01 | ecfv1-sha384 | ECF v1 | SHA-384 | 48 bytes | **Validated** (cross-impl byte-equal) |
 | 0x02 | ecfv1-sha512 | ECF v1 | SHA-512 | 64 bytes | Reserved |
 | 0x03 | ecfv1-blake3 | ECF v1 | BLAKE3-256 | 32 bytes | Allocated; cross-impl validation deferred |

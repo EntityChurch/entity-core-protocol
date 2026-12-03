@@ -1,6 +1,6 @@
 # Entity Core Protocol — Normative Specification
 
-**Version**: 0.8.3.29
+**Version**: 0.8.3.33
 
 **Status**: Active
 **Supersedes**: ENTITY-CORE-PROTOCOL-V4.md
@@ -64,7 +64,7 @@ envelope := {
     },
     h'00...': {
       type: "system/signature",
-      data: { target: h'00...', algorithm, signature, signer: h'00...' },
+      data: { target: h'00...', signature, signer: h'00...' },
       content_hash: h'00...'
     },
     h'00...': {
@@ -115,9 +115,9 @@ A `system/hash` is a flat byte string. The leading bytes encode the format (enco
 
 **The `Status` column has normative force — this paragraph is its single home, for this table and §1.5's `key_type` table `[MUST]` (0.8.3.8).**
 
-- **Production** — every peer MUST support it (§9.1).
+- **Production** — every peer supports it, and it is the floor `[MUST · reach]` (§1.2a; 0.8.3.31): a peer that omits it is conformant and not floor-conformant.
 - **Validated** — allocated, with cross-implementation byte equality established. A peer MAY support it.
-- **Allocated; validation deferred** — allocated: the algorithm is final, cross-implementation agreement is not yet established. A peer MAY support it, and a peer without support is conformant.
+- **Allocated; validation deferred** — allocated: the algorithm is final, cross-implementation agreement is not yet established. A peer MAY support it, and a peer without support is conformant. **A `key_type` in this row addresses and is addressed, and no peer verifies a signature under it until §7.3 states its exact verification `[MUST]` (0.8.3.31).**
 - **Reserved** — **held, not allocated**: an algorithm may be earmarked for the code, and the earmark may be withdrawn. A peer **MUST NOT** emit a reserved code and **MUST** refuse one it receives with the table's unsupported code — `400 unsupported_content_hash_format` here, `400 unsupported_key_type` in §1.5. The format code is part of the address (below), so content minted under a code whose assignment is not final carries a permanent name with no fixed meaning, and every other peer must read that name. **What is emitted and refused is a CODE in an address — a hash, a key, a `peer_id` (0.8.3.12).** **An *address* is a value the protocol itself dispatches on or dereferences (0.8.3.16):** an entity's `content_hash` and every `included` key; a hash a protocol algorithm resolves — a capability's `parent`, a signature's `target` and `signer`, a grant's `grantee`/`granter`; a `key_type`; a `peer_id`. **Emitting** is minting or transmitting under the code, wherever the value sits. **Refusing** happens where the receiver dispatches on the value: a `system/hash` held as a value inside application `data`, which no protocol algorithm dereferences, is not refused on receipt, and is refused with the unsupported code at the point anything resolves it. **A `peer_id`'s code is its `key_type` and its `hash_type`**, and §1.5's `hash_type` registry allocates `0x00` and `0x01` and nothing else: a `peer_id` whose `hash_type` is unallocated, or allocated but not one this peer implements for its `key_type`, is refused **`400 unsupported_key_type`** — a value the version does not allocate is not structure (§4.7 step 4), it is a key-type fact (step 7 at `hello`; §4.6 step 3's place at `authenticate`). `400 invalid_request` is kept for a `peer_id` that does not decode — not Base58, a truncated varint, an empty digest (§7.4 `decode_peer_id`; a digest of the wrong length decodes, and is §4.7 step 7's `400 unsupported_key_type`, 0.8.3.25). Advertising a reserved algorithm's identifier in a hello's `hash_formats` or `key_types` is advertising support no peer has, and a peer MUST NOT do it; a responder that receives one does not refuse the hello for it — the identifier is a value it does not support and simply does not intersect (§4.5). Serialising a code is not emitting it: a codec's construction path does not consult this table (`ENTITY-CBOR-ENCODING.md` §4), and the obligation falls on the peer that mints or transmits content under the code.
 - **Never allocated** — permanently excluded: no algorithm is ever assigned the code, and it is refused as a Reserved code is (0.8.3.29).
 - **Experimental range** — deployment-local: a peer MAY use it by local agreement and MAY refuse it.
@@ -152,15 +152,15 @@ The `content_hash` address space is the tuple `(format_code, digest)`: the forma
 
 **Varint expansion (normative, v7.67).** The integer value `255` is reserved on both the `content_hash_format` axis (this section) and the `key_type` axis (§1.5) and SHALL NOT be allocated as an algorithm code. Encodings with leading-byte value `≥ 0x80` are normal multi-byte LEB128 sequences per §7.3 and implementations MUST decode them correctly even when no current production allocation exceeds `0x7F`.
 
-**Peer home (content) format.** The content store is an address space keyed by `(content_hash_format, digest)`. A peer authors its own content — stored entities, trie nodes, revision entries, handler-produced results, and **all derived/substrate state it persists (blobs, indexes, derived paths, content-store entries)** — under its **home format**, a deployment property defaulting to `content_hash_format = 0x00` (SHA-256, the §9.1 conformance floor). A peer's persistent state is **uniformly** its home format, with **one named exception** — the peer's own `system/peer` identity entity, which is authored and stored at the ECFv1-SHA-256 floor whatever the home format (§4.5a item 1a). Authoring substrate under the *negotiated-active* format of whatever connection happened to write it (so that the same logical content lands at two hashes) is **non-conformant**. Per-connection wire/identity-surface entities still follow the active format (§4.5a); that is a separate surface. A peer MAY select a different validated home format; doing so places that peer's content in a **distinct address space** that does not dedup or converge with the SHA-256 space (or any other format's space) — content addressing's shared-space benefits (dedup, convergence, the universal tree) hold only *within* one format. The home format is distinct from a connection's **active format** (§4.5): the active format governs the per-connection wire/identity surface and is negotiated; the home format governs where the peer's content lives and is the peer's own choice. A single-format network (all peers one home format) shares one content address space and is the recommended deployment; mixing home formats across peers is the experimental two-address-space mode (§1.2a, §1.5).
+**Peer home (content) format.** The content store is an address space keyed by `(content_hash_format, digest)`. A peer authors its own content — stored entities, trie nodes, revision entries, handler-produced results, and **all derived/substrate state it persists (blobs, indexes, derived paths, content-store entries)** — under its **home format**, a deployment property defaulting to `content_hash_format = 0x00` (SHA-256, the §1.2a floor). A peer's persistent state is **uniformly** its home format, with **one named exception** — the peer's own `system/peer` identity entity, which is authored and stored at the ECFv1-SHA-256 floor whatever the home format (§4.5a item 1a). Authoring substrate under the *negotiated-active* format of whatever connection happened to write it (so that the same logical content lands at two hashes) is **non-conformant**. Per-connection wire/identity-surface entities still follow the active format (§4.5a); that is a separate surface. A peer MAY select a different validated home format; doing so places that peer's content in a **distinct address space** that does not dedup or converge with the SHA-256 space (or any other format's space) — content addressing's shared-space benefits (dedup, convergence, the universal tree) hold only *within* one format. The home format is distinct from a connection's **active format** (§4.5): the active format governs the per-connection wire/identity surface and is negotiated; the home format governs where the peer's content lives and is the peer's own choice. A single-format network (all peers one home format) shares one content address space and is the recommended deployment; mixing home formats across peers is the experimental two-address-space mode (§1.2a, §1.5).
 
 ### 1.2a Content format: standard compliance and the price of divergence
 
-**Standard compliance is Ed25519 + SHA-256.** A conformant peer SHOULD support SHA-256 (`content_hash_format = 0x00`) — it is the universal interop fallback, always available, and the largest shared content address space. SHA-256 is the recommended home format and the format a peer SHOULD include in its advertised `hash_formats` (§4.5) to remain universally reachable.
+**Standard compliance is Ed25519 + SHA-256, and it is the floor `[MUST · reach]` (0.8.3.31).** Every peer supports SHA-256 (`content_hash_format = 0x00`) on the wire and includes `ecfv1-sha256` in its `hash_formats`. Every peer verifies Ed25519 and includes `ed25519` in its `key_types`. A floor peer's identity key is Ed25519. SHA-256 is the universal interop fallback and the largest shared content address space, and it is the recommended home format; the home format MAY still differ (§1.2).
 
 The architecture does **not** lock content to SHA-256. A peer MAY:
 - select a different validated home format (§1.2) — running a fully content-addressed SHA-384, BLAKE3, or future-PQ network;
-- advertise a `hash_formats` set that omits SHA-256 (a "pure" non-default peer);
+- omit SHA-256 or Ed25519 — a peer that omits SHA-256 or Ed25519 is conformant and not floor-conformant (0.8.3.31);
 - or even use an unreserved/experimental hash for a closed high-efficiency deployment that accepts the collision risk (the peer is responsible for the consequences).
 
 Divergence from the baseline is permitted and carries two trade-offs the diverging peer accepts:
@@ -280,11 +280,11 @@ Normalization produces absolute paths from URIs. Peer-relative paths pass throug
 |------|---------|-----------|
 | Fully qualified URI | `entity://alice_id/system/tree` | Wire protocol, cross-peer references |
 | Absolute path | `/alice_id/system/tree` | Internal operations — the normal form. Leading `/` denotes universal tree root. |
-| Peer-relative path | `system/tree` | Caller convenience — no peer_id segment. Resolved to local peer's namespace. |
+| Peer-relative path | `system/tree` | Caller convenience — no leading `/`. Resolved to the local peer's namespace. |
 
 Normalization strips the `entity://` scheme and prepends `/` to produce an absolute path. Canonicalization (§5.4) resolves peer-relative paths to absolute by prepending `/{local_peer_id}/`. A path like `/alice_id/system/tree` is NOT peer-relative — it already has a leading `/` and a peer_id segment.
 
-**Peer-relative paths.** A peer-relative path has no leading `/` and no peer_id as its first segment. Peer-relative always resolves to the local peer's namespace: `system/tree` becomes `/{local_peer_id}/system/tree`. There is no path in the system that exists outside a peer namespace. Peer-relative is notation, not a different addressing mode. It is permitted in EXECUTE messages targeting the local peer, handler registration, and API-level convenience. Canonicalization resolves peer-relative paths to absolute for all internal operations: capability checking, pattern matching, tree storage, and subscription patterns.
+**Peer-relative paths.** A peer-relative path is a path with no leading `/`, **whatever its first segment** `[MUST]` (0.8.3.32): `{X}/a` is `/{local_peer_id}/{X}/a` even when `X` is a peer_id. Whether a path is absolute is decided by its leading `/` alone (§5.4 `canonicalize`); a path is never classified by decoding a segment. A path checked under one classification and used under another is checked at one address and acts at another. Peer-relative always resolves to the local peer's namespace: `system/tree` becomes `/{local_peer_id}/system/tree`. There is no path in the system that exists outside a peer namespace. Peer-relative is notation, not a different addressing mode. It is permitted in EXECUTE messages targeting the local peer, handler registration, and API-level convenience. Canonicalization resolves peer-relative paths to absolute for all internal operations: capability checking, pattern matching, tree storage, and subscription patterns.
 
 **Storage representation.** All paths in the location index MUST be stored as absolute paths — `/{peer_id}/{rest}`. The leading `/` is part of the stored representation. Peer-relative input (omitting the peer ID) is a caller convenience; the peer canonicalizes it on input per §5.4.
 
@@ -364,7 +364,7 @@ A grant carrying no `peers` scope therefore defaults to `{include: [local_peer_i
 | `/` | Path segment separator; leading `/` denotes absolute path |
 | `*` | Wildcard in capability grant patterns (§5.4) |
 
-All other UTF-8 characters are valid in path segments. Paths MUST NOT contain null bytes. Paths MUST NOT contain empty segments (consecutive `/` separators).
+Paths MUST NOT contain a control character — U+0000 to U+001F, or U+007F — and MUST NOT contain empty segments (consecutive `/` separators) (0.8.3.30). Every other UTF-8 character is valid in a path segment. A path is displayed, logged, served and stored at every peer's edge, and a peer caches another's subtree under the other's id, so the path set is one set: a path one peer stores and another refuses does not replicate. `path_rules_hold` (§5.4) is the one site that tests these rules.
 
 **Absolute paths** start with `/` followed by a peer_id segment: `/{peer_id}/rest`. The leading `/` denotes the universal tree root. **Peer-relative paths** do not start with `/`: `system/tree`, `local/files/readme.md`. Peer-relative paths are resolved to the local peer's namespace by canonicalization (§5.4).
 
@@ -945,7 +945,7 @@ Status codes:
 | 202 | Accepted — the result arrives later; carries the operation's result entity (0.8.3.26). |
 | 207 | Partial success — binding committed but cascade halted. See SYSTEM-COMPOSITION.md §2.7A for the `system/tree/partial-result` response envelope. |
 | 303 | Redirect — perform the operation at another peer; carries the operation's redirect entity (0.8.3.26). |
-| 400 | Bad request — malformed, mis-addressed, or otherwise structurally invalid. Default `code` = **`invalid_request`**; more-specific 400 codes where one applies: `invalid_path`, `invalid_params`, `unexpected_params`, `chain_depth_exceeded`, `signature_path_conflict`, `path_required`, `ambiguous_resource`, `malformed_resource`, `non_canonical_ecf`, `hash_mismatch`, `unsupported_content_hash_format`, `unsupported_key_type`, `incompatible_protocol`, `incompatible_hash_format` (the last four 0.8.3.29). *(0.8.2.27 — the last two are added to this enumeration. §8.3 names this row as authoritative for the full 400 code set, and both codes are live, `MUST`-level and pre-admission: `non_canonical_ecf` is §4.7's non-canonical-ECF class row, `hash_mismatch` is §5.2a's resolution-integrity refusal. Neither was reachable from the one enumeration that declares itself complete — the same defect as the `ambiguous_resource` and `malformed_resource` additions above, and found the same way: by enumerating a code's homes by subject rather than by the table it was added to.)* *(0.8.2.20 — `ambiguous_resource` and `malformed_resource` are added to this enumeration. Both name conditions on `resource`, a §3.2 EXECUTE field, so both are core's by this row's own test; `ambiguous_resource` was MUSTed in this row's own prose while absent from its list, and `malformed_resource` was raised by an extension — `EXTENSION-ROLE` §4.3 — and tabulated in `GUIDE-ROLE` while declared nowhere in core.)* **`malformed_resource`** means *a resource target is present and is not a usable path for this operation* — a pattern where a concrete path is required, or a string that is not a path at all. It is distinct from `invalid_path` (structurally invalid anywhere) and from `path_required` (there is no target). **`path_required`** is raised when an operation **whose own specification requires a `resource`** is invoked without one. It is **declared here, and raised by the handler** — it is core's code because the *condition* is core's (`resource` is a §3.2 EXECUTE field, not any handler's invention), and it is available to every handler for that reason; it is **not** a synonym for `invalid_request`, because the remedy differs — *supply a resource* is a different instruction from *fix your request*, and the code is what selects it (0.8.2.14). ***Which* operations require one is stated by each operation's own specification** — `EXTENSION-CONTENT` §6.2/§6.3 are the worked examples — and an operation that **targets no entity binding** carries no requirement: `system/quorum:verify` takes both operands in `params` and binds nothing, so a `resource` would have nothing to name. *(The test is whether the operation targets a binding, not whether it is configuration-shaped: an operation that writes or reads at a path derived from `EXECUTE.resource.targets[0]` requires a resource however administrative it looks.)* **An operation that requires a resource resolves it through `effective_targets` (§5.2) and answers from THAT list, never from `resource.targets` `[MUST]` (0.8.2.20):** an **empty** effective list with **`path_required`**, **more than one** entry with **`ambiguous_resource`**, and **exactly one** entry by proceeding **on that entry**. The two error inputs are different remedies and the code selects which; **a handler specification that collapses them into one code is non-conformant on the absent case**, and answering `ambiguous_resource` for an absent resource inverts them. **An empty effective list IS the absent case** — a request naming one target and excluding it asks for nothing — **for an operation that REQUIRES a resource.** **For an operation that does NOT require one, the two empties are distinct `[MUST]` (0.8.2.24):** a **genuinely absent** `resource` takes that operation's own absent-case behaviour, while a `resource` that is **present** and whose effective list is empty **MUST NOT** be served that behaviour. **Which answer the present-but-empty case gets is decided by whether the absent case is WIDER than the request `[MUST]` (0.8.2.25)**, and the operation's own specification MUST say which of the two it is:
+| 400 | Bad request — malformed, mis-addressed, or otherwise structurally invalid. Default `code` = **`invalid_request`**; more-specific 400 codes where one applies: `invalid_path`, `invalid_params`, `unexpected_params`, `chain_depth_exceeded`, `signature_unverified` (§6.2; 0.8.3.31), `path_required`, `ambiguous_resource`, `malformed_resource`, `non_canonical_ecf`, `hash_mismatch`, `unsupported_content_hash_format`, `unsupported_key_type`, `incompatible_protocol`, `incompatible_hash_format` (the last four 0.8.3.29). *(0.8.2.27 — the last two are added to this enumeration. §8.3 names this row as authoritative for the full 400 code set, and both codes are live, `MUST`-level and pre-admission: `non_canonical_ecf` is §4.7's non-canonical-ECF class row, `hash_mismatch` is §5.2a's resolution-integrity refusal. Neither was reachable from the one enumeration that declares itself complete — the same defect as the `ambiguous_resource` and `malformed_resource` additions above, and found the same way: by enumerating a code's homes by subject rather than by the table it was added to.)* *(0.8.2.20 — `ambiguous_resource` and `malformed_resource` are added to this enumeration. Both name conditions on `resource`, a §3.2 EXECUTE field, so both are core's by this row's own test; `ambiguous_resource` was MUSTed in this row's own prose while absent from its list, and `malformed_resource` was raised by an extension — `EXTENSION-ROLE` §4.3 — and tabulated in `GUIDE-ROLE` while declared nowhere in core.)* **`malformed_resource`** means *a resource target is present and is not a usable path for this operation* — a pattern where a concrete path is required, or a string that is not a path at all. It is distinct from `invalid_path` (structurally invalid anywhere) and from `path_required` (there is no target). **`path_required`** is raised when an operation **whose own specification requires a `resource`** is invoked without one. It is **declared here, and raised by the handler** — it is core's code because the *condition* is core's (`resource` is a §3.2 EXECUTE field, not any handler's invention), and it is available to every handler for that reason; it is **not** a synonym for `invalid_request`, because the remedy differs — *supply a resource* is a different instruction from *fix your request*, and the code is what selects it (0.8.2.14). ***Which* operations require one is stated by each operation's own specification** — `EXTENSION-CONTENT` §6.2/§6.3 are the worked examples — and an operation that **targets no entity binding** carries no requirement: `system/quorum:verify` takes both operands in `params` and binds nothing, so a `resource` would have nothing to name. *(The test is whether the operation targets a binding, not whether it is configuration-shaped: an operation that writes or reads at a path derived from `EXECUTE.resource.targets[0]` requires a resource however administrative it looks.)* **An operation that requires a resource resolves it through `effective_targets` (§5.2) and answers from THAT list, never from `resource.targets` `[MUST]` (0.8.2.20):** an **empty** effective list with **`path_required`**, **more than one** entry with **`ambiguous_resource`**, and **exactly one** entry by proceeding **on that entry**. The two error inputs are different remedies and the code selects which; **a handler specification that collapses them into one code is non-conformant on the absent case**, and answering `ambiguous_resource` for an absent resource inverts them. **An empty effective list IS the absent case** — a request naming one target and excluding it asks for nothing — **for an operation that REQUIRES a resource.** **For an operation that does NOT require one, the two empties are distinct `[MUST]` (0.8.2.24):** a **genuinely absent** `resource` takes that operation's own absent-case behaviour, while a `resource` that is **present** and whose effective list is empty **MUST NOT** be served that behaviour. **Which answer the present-but-empty case gets is decided by whether the absent case is WIDER than the request `[MUST]` (0.8.2.25)**, and the operation's own specification MUST say which of the two it is:
 
 - **BROAD-RESULT — the absent case ranges over more than the caller named.** `system/tree:get` → the root listing (its specification reads *"Path ending with `/` **or empty**: listing"*); `:snapshot` → the whole tree; `:extract` → an envelope of every bound entity under the prefix. The present-but-effectively-empty case **MUST** be refused **`400 path_required`**. The caller named a target and the exclusion removed it; answering the wider thing is §5.4's subject rule — *a handler MUST NOT widen the set* — reached through the front door, and on `get` it turns a request for one excluded path into a listing of the tree.
 - **OPTIONAL-FILTER — the `resource` narrows a result set rather than naming the subject.** The empty filter matches nothing, and the operation **MUST** answer the **empty result** rather than refusing. `path_required` instructs the caller to *supply a resource*, and this caller supplied one; and refusing an answer that is **narrower** than the request protects nothing. **This rule exists to stop a request being answered with something wider — never to refuse something honest and narrow.**
@@ -1045,33 +1045,34 @@ system/signature := {
   fields: {
     target:    {type_ref: "system/hash"}         ; Content hash of signed entity
     signer:    {type_ref: "system/hash"}         ; Hash of signer's peer entity
-    algorithm: {type_ref: "primitive/string"}    ; e.g., "ed25519"
     signature: {type_ref: "primitive/bytes"}     ; Raw signature bytes
   }
 }
 ```
 
+**`system/signature` has no `algorithm` field `[MUST]` (0.8.3.31).** The verifier is the signer's `key_type`, which the signer's identity binds (§7.3). A received `system/signature` that still carries the member is decoded under the core's MUST-ignore rule for unknown members; nothing reads it.
+
 **Signature model**: Signatures point TO the content they sign. The signed entity does NOT reference the signature. To find a signature for an entity, scan the envelope's `included` map for `system/signature` entities where `data.target` equals the entity's content hash.
 
-**The `signer` field is normative.** Verification algorithms (§5.2, §5.5) MUST compare `signer` against the expected identity hash (the EXECUTE's `author` or the capability's `granter`). This provides defense-in-depth: even if an attacker includes a valid signature from a different signer, the `signer` check ensures only the expected party's signature is accepted. Implementations MUST NOT skip this check.
+**The key is the expected signer's `[MUST]` (0.8.3.31).** A verifier verifies a signature under the key of the identity it expects (the EXECUTE's `author`, a capability's `granter`, the signer an extension names), never under a key a signature entity names or carries. `target` and `signer` locate candidates in `included` (below); once a candidate is located, they never decide whether it is the expected signer's signature: it is that signer's signature exactly when its bytes verify under the expected key over the asked hash. An ingestion of a solicited response is the same rule: `signer` names whose pointer to store the entity at, and the entity is stored only if it verifies under that identity's key.
 
 **Signature storage in the tree.** The envelope model (scanning `included` for target-matching signatures) applies to in-flight entities. For entities persisted in the tree, implementations SHOULD store signatures using the invariant pointer pattern:
 
 ```
-{peer_id}/system/signature/{content_hash_hex}  →  system/signature entity
+/{peer_id}/system/signature/{content_hash_hex}  →  system/signature entity
 ```
 
 Where `{peer_id}` is the signer's peer identity (base58) and `{content_hash_hex}` is the hex-encoded content hash of the entity that was signed (including the format code byte). For ECFv1-SHA-256, this is 66 hex characters starting with `00`.
 
-**A signature is bound only after it verifies `[MUST]` (0.8.3.26).** A signature is bound at its invariant pointer only after it verifies. A slot holding one that does not verify is reclaimed by one that does; a verified binding is never displaced. A signed entity counts as its signer's statement only when its signature verifies and the signer is one its type's specification entitles; presence in a tree or index is neither.
+**What a signature means is decided by verifying it, never by where it is stored `[MUST]` (0.8.3.31).** The invariant pointer is where a signature is stored and looked for. What sits there is governed like any other path: a peer decides what its own tree holds, and a write by another party is a write under the capability it was granted. A peer that stores a signature at an invariant pointer SHOULD store one that verifies there. **Nothing is permanent at a pointer**, and nothing in this protocol reads a difference between two signatures there that both verify. A signed entity counts as its signer's statement only when its signature verifies and the signer is one its type's specification entitles; presence in a tree or index is neither.
 
-To verify whether Peer B signed an entity with content hash H: construct path `bob_id/system/signature/{hex(H)}`, get entity at path, verify `target == H`, verify `signer == bob_peer_hash`, verify cryptographic signature using Bob's public key.
+To find whether Peer B signed an entity with content hash H: construct path `bob_id/system/signature/{hex(H)}`, get the entity at the path, and verify its `signature` bytes over H under B's key, dispatched from B's `key_type` (§7.3). **The fields locate; the math judges.** At a pointer no field of the entity is compared, its `type` included: the path already names B and H, and the bytes verify over H under B's key or they do not. An entity there with no `signature` bytes is not B's signature found there. In `included`, a candidate is a `system/signature` whose `target` is H and whose `signer` is B, and nothing else carried is one `[MUST]` (0.8.3.31). A reader verifies each candidate the same way, over the hash it is asking about under the key of the signer it is asking about. **If the path is empty, or the bytes do not verify, B's signature was not found there. That is not a finding that B did not sign.** A reader that needs it looks in what it holds (an envelope's `included`, its own tree), or asks for the same path at B or at any peer that holds B's tree. It is an ordinary `get`, and what it returns is verified the same way.
 
 This convention gives signatures four properties: (1) **Discoverable** — given a content hash and a peer_id, the signature path is deterministic. (2) **Cacheable** — when Alice caches Bob's data under `bob_id/...`, she also caches Bob's signatures under `bob_id/system/signature/...`. (3) **Forwardable** — when Carol asks Alice for Bob's data, Alice can include Bob's signatures. Carol can verify Bob's authority without contacting Bob. (4) **Multi-party** — each signer's signature lives in their own namespace. Multiple peers signing the same content produce signatures at parallel paths.
 
 **Hex encoding convention.** Content hashes in invariant pointer paths use hex encoding (lowercase, format code included). This provides visual distinction from peer IDs (base58, mixed case, 46 chars vs hex, lowercase, 66 chars) and a stable format code prefix (`00` = ECFv1-SHA-256). **Lowercase is normative (0.8.1, RT-14).** Content-hash hex in **any** tree path segment — not only chain-participating capabilities — MUST be lowercase, format-code byte included. Tree path segments are case-sensitive; an uppercase-hex path segment is non-conformant. (A peer emitting uppercase hex passes self-loopback — its own reads match its own writes — but fails against any peer using the canonical lowercase form.)
 
-**Convention, not requirement — except for chain-participating capabilities (normative — v7.44).** The invariant pointer pattern is SHOULD-level *in general*. The normative requirement for a single EXECUTE is §5.2: requests MUST be verified via envelope target-matching. **However:** a `system/capability/token` that can appear as a link (root or interior) in an authority chain that is **transported and re-verified away from its issuer** — cross-peer dispatch chains (EXTENSION-CONTINUATION.md §4.3), forwarded delegated tokens, any chain bundled by `collect_authority_chain`/`CollectChainBundle` — MUST have its signature discoverable at the invariant pointer path above. Rationale: the only general, peer-agnostic mechanism that *finds a detached signature to bundle it into transport* (and that the receiver's resolver/`§2656` ingest expects) is the invariant pointer path constructed from `(signer, target)`. A signature stored only at an extension-private path is invisible to that machinery, so the chain cannot be transported and the cap is unverifiable cross-peer — even though it is internally valid. This binds the extension that *locally mints* such a cap (rather than receiving it via envelope ingest, which §2656 already binds correctly): it MUST bind the signature at the invariant pointer path (it MAY *additionally* bind at an extension-private path for its own bookkeeping). Surfaced by EXTENSION-ROLE role-derived caps (core root caps per ROLE PR-1) binding their signature only at `{RoleDerivedTokenPath}/signature`, making a role-derived-rooted cross-peer continuation chain untransportable. Revocation does **not** have this defect — not because it "keys on the cap-path binding," but because revocation discovery uses a fundamentally safer *strategy*. `capability_path_for` (§5.1) resolves an extension/application-issued cap's path via an **observational reverse index (hash→path, built by recording bindings)**; that is scheme-agnostic by construction — the verifier need not know ROLE's path scheme because it recorded where it bound things. For caps with no recorded binding (wire-only caps from `request`/`delegate`), `is_revoked` performs an **explicit revocation marker check** at `system/capability/revocations/{root_hash_hex}` (§5.1 + §6.2 v7.62) — both classes converge on the same is-revoked decision, with no fail-open hole. Signature discovery had only the *path-construction* strategy (`findBoundSignature` constructs the invariant path) with no observational fallback and no equivalent marker mechanism, which is why an extension-private location made it silently invisible. The general SHOULD stands for caps that never leave their issuer.
+**Convention, not requirement — except for chain-participating capabilities (normative — v7.44).** The invariant pointer pattern is SHOULD-level *in general*. The normative requirement for a single EXECUTE is §5.2: requests MUST be verified via envelope target-matching. **However:** a `system/capability/token` that can appear as a link (root or interior) in an authority chain that is **transported and re-verified away from its issuer** — cross-peer dispatch chains (EXTENSION-CONTINUATION.md §4.3), forwarded delegated tokens, any chain bundled by `collect_authority_chain`/`CollectChainBundle` — MUST have its signature discoverable at the invariant pointer path above. Rationale: the only general, peer-agnostic mechanism that *finds a detached signature to bundle it into transport* is the invariant pointer path constructed from `(signer, target)`. A signature stored only at an extension-private path is invisible to that machinery, so the chain cannot be transported and the cap is unverifiable cross-peer — even though it is internally valid. This binds the extension that *locally mints* such a cap (rather than receiving it): it MUST bind the signature at the invariant pointer path (it MAY *additionally* bind at an extension-private path for its own bookkeeping). A peer that receives such a capability and will present it onward keeps its links' signatures itself (§6.5, *who keeps a signature*): carrying them persisted nothing (0.8.3.31). Surfaced by EXTENSION-ROLE role-derived caps (core root caps per ROLE PR-1) binding their signature only at `{RoleDerivedTokenPath}/signature`, making a role-derived-rooted cross-peer continuation chain untransportable. Revocation does **not** have this defect — not because it "keys on the cap-path binding," but because revocation discovery uses a fundamentally safer *strategy*. `capability_path_for` (§5.1) resolves an extension/application-issued cap's path via an **observational reverse index (hash→path, built by recording bindings)**; that is scheme-agnostic by construction — the verifier need not know ROLE's path scheme because it recorded where it bound things. For caps with no recorded binding (wire-only caps from `request`/`delegate`), `is_revoked` performs an **explicit revocation marker check** at `system/capability/revocations/{root_hash_hex}` (§5.1 + §6.2 v7.62) — both classes converge on the same is-revoked decision, with no fail-open hole. Signature discovery had only the *path-construction* strategy (`findBoundSignature` constructs the invariant path) with no observational fallback and no equivalent marker mechanism, which is why an extension-private location made it silently invisible. The general SHOULD stands for caps that never leave their issuer.
 
 **Discovery locality — general principle (normative — v7.45).** The signature case above is one instance of a class. Generalizing it once, so each extension does not re-derive-and-miss it (the recurring failure mode): **any entity that generic, cross-peer or cross-consumer core machinery must *discover* (not merely fetch by a hash it already holds) MUST be discoverable by one of two strategies — (A) *observational/recorded* discovery (the discoverer records location/derived state as it ingests or issues, e.g. the §5.5 revocation reverse index, substrate attestation indexes rebuilt from held entities per SYSTEM-COMPOSITION.md §6.7.4), with a fail-closed default when unresolved; or (B) a *core-general constructable path* (e.g. the §3.5 invariant pointer `/{signer}/system/signature/{target_hex}`, constructable with no extension knowledge). It MUST NOT rely on *path-construction against an extension-private scheme* — that is the defect class (the discoverer must know a convention it cannot derive; works locally and for the issuer, springs apart cross-peer/cross-consumer, and is typically masked by conformance tests that assert the divergent convention).** Content-addressed lookup (fetch a held hash) is scheme-free and exempt. An extension introducing a new discoverable entity MUST state which strategy it uses and (for A) its fail-closed behavior. This converts "audit indefinitely for new instances" into a checkable invariant; it is the discovery-side analog of §5.2's three-slot capability-provenance note.
 
@@ -1339,7 +1340,7 @@ The `request` operation accepts a `system/capability/request` describing the des
 **Cap-pattern peer references.** A `peers:` IdScope value is a **flat peer-id** — a bare Base58 identifier or the wildcard `*`, never a path `[MUST]` (0.8.2.29) — in the one form §1.5 admits for its `key_type` `[MUST]` (0.8.3.21). Two normative behaviors:
 
 1. **At mint** — `configure`, `request` and `delegate` MUST refuse a `peers` value that is neither `*` nor a peer-id: `400 invalid_request` when it does not decode as a peer-id, `400 unsupported_key_type` when it decodes in a form §1.5 does not admit — ordered after the other readability defects of the grant-readability rule above, of which this is the `peers` instance (0.8.3.24). Stored policy and minted capabilities therefore carry only peer-ids.
-2. **At comparison** — the comparand is the peer under test, `extract_peer(execute.uri, local_peer_id)` (§5.2), matched against the scope by literal equality per the id-scope grammar above. A **received** capability is signed and its bytes cannot be rewritten, so a verifier does not repair one: **a grant whose `peers` scope holds a value that is neither `*` nor a peer-id satisfies no dispatch `[MUST]`** — the `peers` instance of the grant-readability rule above — whether the value sits in `include` or in `exclude`, and **a comparand that is not a peer-id satisfies no grant `[MUST]`**. One disposition serves both scope positions and fails closed in both: authority is never computed from a scope the verifier cannot read. *(0.8.3.21 — this block had four rules that canonicalized a second spelling: at mint from a recorded key, lazily on first contact through a `pending-canonicalization` state, and at comparison from a key that was recorded or embedded in the scope, with an unresolvable `include` dropped and an unresolvable `exclude` refusing the grant. §1.5 no longer admits a second spelling, so none of them has an input.)*
+2. **At comparison** — the comparand is the peer under test, `extract_peer(execute.uri, local_peer_id)` (§5.2), matched against the scope by literal equality per the id-scope grammar above. A **received** capability is signed and its bytes cannot be rewritten, so a verifier does not repair one: **a grant whose `peers` scope holds a value that is neither `*` nor a peer-id satisfies no dispatch `[MUST]`** — the `peers` instance of the grant-readability rule above — whether the value sits in `include` or in `exclude`, and **a comparand that is not a peer-id satisfies no grant `[MUST]`**; `NO_PEER` (§5.2 `extract_peer`) is not a peer-id (0.8.3.31). One disposition serves both scope positions and fails closed in both: authority is never computed from a scope the verifier cannot read. *(0.8.3.21 — this block had four rules that canonicalized a second spelling: at mint from a recorded key, lazily on first contact through a `pending-canonicalization` state, and at comparison from a key that was recorded or embedded in the scope, with an unresolvable `include` dropped and an unresolvable `exclude` refusing the grant. §1.5 no longer admits a second spelling, so none of them has an input.)*
 
 No §5.4 **path** canonicalization applies to a `peers` value — no leading-`/` universal reading, no interior peer-wildcard, no peer-relative qualification; the id-scope grammar forbids it, and applying it is the F40 over-grant.
 
@@ -1518,7 +1519,8 @@ system/tree/put-request := {
   fields: {
     entity:        {type_ref: "core/entity", optional: true}
                                     ; Present: store entity and bind path.
-                                    ; Absent or null: remove binding at path.
+                                    ; Absent or null: remove binding at path;
+                                    ; 404 not_found if none (§6.3, 0.8.3.31).
     expected_hash: {type_ref: "system/hash", optional: true}
                                     ; Conditional write (CAS). Three cases:
                                     ; - ABSENT: the put is unconditional.
@@ -1533,7 +1535,9 @@ system/tree/put-request := {
                                     ;   currently UNBOUND; if a binding exists, return 409
                                     ;   hash_mismatch.
                                     ; Applies to both write (entity present) and remove
-                                    ; (entity absent/null) operations. The three cases let a
+                                    ; (entity absent/null) operations, after the path
+                                    ; check and a write's admission (§6.3 orders put's
+                                    ; checks, 0.8.3.31). The three cases let a
                                     ; caller thread a prior-state hash uniformly: a known
                                     ; prior hash gates replace; the zero hash gates create;
                                     ; omission is unconditional. (See EXTENSION-SUBSCRIPTION
@@ -1661,7 +1665,8 @@ Conforming peers SHOULD populate these entities for entity-native self-descripti
 system/transport := {
   fields: {
     protocol:   {type_ref: "primitive/string"}
-                ; "tcp", "quic", "bluetooth", "websocket"
+                ; a transport EXTENSION-NETWORK defines: "tcp", "websocket",
+                ; "quic", "webrtc", "http", "http-poll"
     addresses:  {array_of: {type_ref: "primitive/string"}}
                 ; "0.0.0.0:4040", "[::]:4040"
     channel:    {type_ref: "primitive/string", optional: true}
@@ -1675,11 +1680,11 @@ system/transport := {
 }
 ```
 
-Stored at `system/transport/{protocol}` for local transports. Remote peer transports at `system/peer/transport/{peer_id}/{protocol}` (same type, reused for peer discovery data).
+Stored at `system/transport/{protocol}` for local transports. A remote peer's published transports are profiles at `system/peer/transport/{peer_id_hex}/{profile-id}`, where `{peer_id_hex}` is the lowercase hex of the publishing peer's identity entity's content hash; `EXTENSION-NETWORK` §6.5.1a defines the profile (0.8.3.31).
 
-**`channel` names the binding, and an address is dialed only over the binding it names `[MUST]` (0.8.3.27).** §4.0a is the rule's home. Absent means `ecs`, the floor binding, so an address published without the field keeps its meaning; giving up confidentiality is a choice, made by writing `"plain"`. No registered binding runs over a datagram transport (§4.0a), so `protocol` names no datagram transport.
+**`channel` names the binding, and an address is dialed only over the binding it names `[MUST]` (0.8.3.27).** §4.0a is the rule's home. Absent means `ecs`, the floor binding, so an address published without the field keeps its meaning; giving up confidentiality is a choice, made by writing `"plain"`. No registered binding runs over a datagram transport (§4.0a), so `protocol` names no datagram transport. **A binding runs inside the ordered byte stream its transport provides (0.8.3.31)** — a TCP connection, a WebSocket's binary messages in order, a QUIC stream, a reliable ordered WebRTC data channel (§4.0) — and `channel` names it on each. A transport's own security (`wss://`, QUIC's TLS, WebRTC's DTLS) is beneath the binding and proves nothing for §4.6.
 
-*WebSocket addresses.* The `system/transport/websocket` entity's `addresses` field carries full WebSocket URLs (e.g., `"ws://192.168.1.42:4041"`, `"wss://peer.example.com/ws"`). Peers discover remote WebSocket endpoints by reading `system/peer/transport/{peer_id}/websocket`. Whether to use TLS (`wss://`), a dedicated port, or a path on a shared port is an operational decision — the transport entity carries the complete URL regardless of topology. A `wss://` URL's TLS is transport beneath the channel binding (§4.0a), not a binding, and no property of this protocol rests on it (§1.12).
+*WebSocket addresses.* The `system/transport/websocket` entity's `addresses` field carries full WebSocket URLs (e.g., `"ws://192.168.1.42:4041"`, `"wss://peer.example.com/ws"`). Peers discover a remote WebSocket endpoint by reading that peer's `websocket` profile under `system/peer/transport/{peer_id_hex}/` (§4.0a, `EXTENSION-NETWORK` §6.5.1a; 0.8.3.31). Whether to use TLS (`wss://`), a dedicated port, or a path on a shared port is an operational decision — the transport entity carries the complete URL regardless of topology. A `wss://` URL's TLS is transport beneath the channel binding (§4.0a), not a binding, and no property of this protocol rests on it (§1.12).
 
 ```
 system/config := {
@@ -1766,7 +1771,8 @@ system/connection := {
     peer_id:        {type_ref: "system/peer-id"}
                     ; Remote peer
     transport:      {type_ref: "primitive/string"}
-                    ; "tcp", "quic", "websocket"
+                    ; a transport that runs a session: "tcp", "websocket",
+                    ; "quic", "webrtc"
     address:        {type_ref: "primitive/string"}
                     ; "192.168.1.42:4040"
     status:         {type_ref: "primitive/string"}
@@ -1798,7 +1804,7 @@ Stored at `system/connection/{peer_id}/{session}`, where `{session}` is the peer
 | `system/peer/status/{peer_id}` | Known peer status (remote peer observation) |
 | `system/peer/self/status` | Local peer's own runtime status |
 | `system/peer/alias/{name}` | Human-readable peer names |
-| `system/peer/transport/{peer_id}/{protocol}` | Remote peer transport data |
+| `system/peer/transport/{peer_id_hex}/{profile-id}` | Remote peer transport profiles (`EXTENSION-NETWORK` §6.5.1a) |
 | `system/connection/{peer_id}/{session}` | Active session state |
 
 **Local-peer entity placement.** The local peer's `system/peer` entity (§3.5) SHOULD be bound at the path `system/peer/self`. This makes the entity tree-walkable by handlers that need it; the content_hash of the entity is computable by reading `self` and hashing the canonical encoding.
@@ -1871,7 +1877,15 @@ The binding protects and delimits each message (§4.0a) and declares its largest
 
 **An address serves the binding it names.** An opening sent to an address that names another binding is the dialer's error, and no answer to it is a conformance fact. A listener MAY serve several bindings on one port and is not required to; one that does tells them apart by their first bytes — every registered binding's opening differs from every other's within the first three — checks each byte as it arrives, and **closes with no byte at the first that fits no binding it serves**, without waiting for a whole opening.
 
-**The floor is per peer `[MUST]` (0.8.3.27).** `ecs` is the one mandatory binding: two conformant peers that share nothing else always share it, and a peer that publishes any address publishes at least one whose binding is `ecs`. A peer that offers `plain` and not `ecs` is not floor-conformant, and this document names no class for it. **A binding that is not secure is never a fallback:** a dialer whose connection over a secure binding fails never redials over one that is not.
+**The floor is per peer `[MUST · reach]` (0.8.3.27).** `ecs` is the one mandatory binding: two conformant peers that share nothing else always share it, and a peer that publishes any address publishes at least one whose binding is `ecs`. A peer that offers `plain` and not `ecs` is not floor-conformant, and this document names no class for it. **A binding that is not secure is never a fallback:** a dialer whose connection over a secure binding fails never redials over one that is not.
+
+**A listening peer accepts `ecs` over TCP `[MUST · reach]` (0.8.3.31).** It MAY listen on any other transport besides. A peer that only dials needs no listener. A peer that cannot open a TCP listener (one running in a web page) is conformant and not floor-conformant as a listener. A connection within one process or one page crosses no network and is outside this rule.
+
+**A peer that wants browser dialers SHOULD accept `ecs` over a WebSocket** (`EXTENSION-NETWORK` §6.5.2b) (0.8.3.31). A browser on a secure page reaches it only over `wss://`, with a certificate the browser trusts. That certificate is a deployment property this document cannot require. For a peer that serves the WebSocket listener:
+
+- **The WebSocket listener is not the TCP listener.** A byte stream on the TCP listener that does not open with a binding's opening, an HTTP request line included, is still closed with no byte (above).
+- **Where the address goes.** A peer that publishes its own transport profiles (`EXTENSION-NETWORK` §6.5.1a) publishes this one, as a `websocket` profile at `system/peer/transport/{peer_id_hex}/{profile-id}`, where `{peer_id_hex}` is the hex of the identity entity's content hash (§3.5). Publication itself stays that extension's SHOULD.
+- **No unspecified host.** A published address names a host a dialer can reach. An unspecified address (`0.0.0.0`, `::`) is never published.
 
 **What a binding that is not secure costs.** Over `plain`, §1.12's P-2, P-3 and P-5 do not hold: the session loses confidentiality, and a request can be presented again within its signed lifetime (§4.2a). Each end's identity, the declarations, authority and responses do not rest on the channel and hold unchanged.
 
@@ -1982,7 +1996,7 @@ During connection setup, URIs are peer-relative (`"uri": "system/protocol/connec
                           "channel": "ecs", "declarations": h'00...' },
                 "content_hash": h'00...' },
     h'00...': { "type": "system/signature",
-                "data": { "target": h'00...', "signer": h'00...', "algorithm": "ed25519", "signature": h'...' },
+                "data": { "target": h'00...', "signer": h'00...', "signature": h'...' },
                 "content_hash": h'00...' }
   }
 }
@@ -2040,7 +2054,6 @@ It answers no request and receives no response. A negotiation failure is the res
       "data": {
         "target": h'00...',                    ; Capability token's content hash
         "signer": h'00...',                    ; Granter's identity hash
-        "algorithm": "ed25519",
         "signature": h'...'
       },
       "content_hash": h'00...'
@@ -2050,7 +2063,6 @@ It answers no request and receives no response. A negotiation failure is the res
       "data": {
         "target": h'00...',                    ; The response root's content hash
         "signer": h'00...',                    ; The responder's identity hash
-        "algorithm": "ed25519",
         "signature": h'...'
       },
       "content_hash": h'00...'
@@ -2076,7 +2088,7 @@ grants: [
 ]
 ```
 
-Implementations MAY grant additional scope beyond this minimum. The initial scope SHOULD be limited to read-only system operations unless the implementation has a specific reason to grant broader access. Handler capability grants live at `system/capability/grants/*`, outside the initial scope.
+Implementations MAY grant additional scope beyond this minimum. The initial scope SHOULD be limited to read-only system operations unless the implementation has a specific reason to grant broader access. **`system/signature:keep` is not in the floor, and a `default` entry a specification recommends MUST NOT grant it (0.8.3.32).** Handler capability grants live at `system/capability/grants/*`, outside the initial scope.
 
 Each grant is self-describing: `handlers` says which handler can be called, `resources` says which data paths can be accessed, `operations` says what can be done. Path dimensions (`handlers`, `resources`) use `system/capability/path-scope`; identifier dimensions (`operations`, `peers`) use `system/capability/id-scope`. Both scope types have the same `{include, exclude}` structure. The first grant authorizes reading type definitions and handler discovery information through the tree handler. The second grant authorizes requesting capabilities through the capability handler. The capability handler grant has empty `resources: {include: []}` because the handler does not access tree paths — it processes capability operations directly. Neither grant specifies `peers`, defaulting to local peer only.
 
@@ -2175,7 +2187,7 @@ peer_hash   = content_hash(peer_entity)
 
 signature_entity = Entity {
   type: "system/signature",
-  data: { target: proof_hash, signer: peer_hash, algorithm: key_type,
+  data: { target: proof_hash, signer: peer_hash,
           signature: sign(private_key, proof_hash) }
 }
 
@@ -2190,7 +2202,7 @@ A proof cannot be reflected (`role`), replayed on another connection (`binding`)
 
 0. **Declarations** — `protocols` absent or empty → **400 `invalid_request`**; none in common → **400 `incompatible_protocol`**; no common hash format → **400 `incompatible_hash_format`**; a key type either side cannot verify, including `authenticate.key_type` itself → **400 `unsupported_key_type`** (§4.5; §4.7 steps 4–7 order them).
 1. **Session binding** — `included` carries **exactly one** `session-proof` (0.8.3.27: a verifier that picks one of several has let the sender choose which proof is checked); its `role` is `"initiator"`, its `peer_id` is `authenticate.peer_id`, its `binding` is the responder's own binding value, its `channel` names the binding this session runs on, and its `declarations` is the content hash of the `authenticate` entity carried as the EXECUTE's params (§3.8); else **401 `authentication_failed`**. A proof with no `channel` or no `declarations` fails this step, on every binding (0.8.3.27).
-2. **Proof of possession** — a `system/signature` in `included` whose `target` is the proof's content hash, whose `signer` is the content hash of the identity built from `{public_key, key_type}`, and which verifies against `authenticate.public_key`. An **absent** signature and an **invalid** one are both **401 `authentication_failed`**.
+2. **Proof of possession** — a `system/signature` in `included` whose `target` is the proof's content hash, whose `signer` is the content hash of the identity built from `{public_key, key_type}`, and which verifies against `authenticate.public_key` — `signature_verifies` (§5.2): any such signature that verifies satisfies the step (0.8.3.30). An **absent** signature and an **invalid** one are both **401 `authentication_failed`**.
 3. **Identity binding.** `authenticate.peer_id` is the peer-id derived from `authenticate.public_key` (per the §1.5 / §7.4 construction, in the `key_type`'s canonical form); else **401 `identity_mismatch`**. (Without this, step 2 proves possession of *some* private key but not the key for the identity the caller claims — grants resolve by `remote_peer_id`, so an unbound proof lets a caller act under another peer's identity.)
 
    **A `peer_id` in a form §1.5 does not admit never reaches this step `[MUST]` (0.8.3.21).** It is refused `400 unsupported_key_type`, ordered with the key types (§4.7 step 7), and it carries §4.11's frame obligation. This step therefore derives and compares in the one form, and `401 identity_mismatch` means only that the peer-id names different key material.
@@ -2205,7 +2217,7 @@ Success returns the grant (§4.4) and establishes the session.
 
 ### 4.7 Connection Error Codes
 
-**The initiator authenticates the responder before it identifies itself `[MUST]` (0.8.3.26).** On the responder's first frame the initiator checks, in order: the root is a `hello`; the frame's `included` carries exactly one `session-proof` (0.8.3.27); the proof's `peer_id` is the peer it dialed; `peer_id_of` the included `system/peer` (§7.4) equals it; its `key_type` is one the initiator can verify; the proof's `role` is `"responder"`, its `binding` is the initiator's own binding value, its `channel` names the binding the initiator dialed, and its `declarations` is the content hash of the `hello` it arrived with (0.8.3.27); the signature's `signer` is that `system/peer`'s content hash and the signature verifies against its key; the hello's `peer_id` equals the proof's and is canonical (`is_canonical_peer_id`, §5.2), and the hello carries every member §3.8 declares without `optional: true`. **Any failure ends the session with no frame:** the initiator is answering no request.
+**The initiator authenticates the responder before it identifies itself `[MUST]` (0.8.3.26).** On the responder's first frame the initiator checks, in order: the root is a `hello`; the frame's `included` carries exactly one `session-proof` (0.8.3.27); the proof's `peer_id` is the peer it dialed; some `system/peer` in `included` whose content hash is the floor hash of its own `{public_key, key_type}` (§4.5a item 1a) has `peer_id_of` (§7.4) equal to it and a `key_type` the initiator can verify, and a signature in `included` over the proof, whose `signer` is that entity's content hash, verifies against that entity's key (`signature_verifies`, §5.2) — **the three hold of one candidate, and the frame passes if any candidate satisfies all three** (0.8.3.30); the proof's `role` is `"responder"`, its `binding` is the initiator's own binding value, its `channel` names the binding the initiator dialed, and its `declarations` is the content hash of the `hello` it arrived with (0.8.3.27); the hello's `peer_id` equals the proof's and is canonical (`is_canonical_peer_id`, §5.2), and the hello carries every member §3.8 declares without `optional: true`. **Any failure ends the session with no frame:** the initiator is answering no request. **The candidate is the identity entity (0.8.3.30).** A `system/peer` with a further data member derives the same `peer_id` under another content hash and is not the identity entity (§3.5, §4.5a item 1a), so at most one candidate per key satisfies the check, and the session records that one as its peer's identity (§5.2, *what a check verified is what its caller uses*). This constrains which entity counts, never the route by which it is obtained. Two clauses each satisfied by a different candidate do not pass: an identity that derives and a signature that verifies by another entity is not a proof.
 
 **A dial names a peer.** A dial by address alone is a **discovery dial**: it authenticates *a* key, not one the caller chose. An implementation never makes one implicitly; on one, it sends nothing after the exchange until its caller has accepted the received `peer_id` (trust on first use, as SSH's `known_hosts`).
 
@@ -2446,6 +2458,8 @@ Chain verification (§5.5) and revocation checking compose: full verification is
 - **The structure step covers every EXECUTE**, the session's own `connect` operations included: `once: true` on `renew` or `ping` has no author and is `400 invalid_request`. **`once: false` is the same request as no `once`** and is never refused for it. *Structure needs no signature to judge, so a request that fails it is refused at the same step everywhere.*
 - **The deadline comes after the signature, because `expires_at` is the author's only once the signature says the author wrote it.** Judging it earlier judges a field anyone could have set; a request that is both forged and expired is a forgery first. **And it comes before every part of the chain:** once the author's signature verifies, nothing in the chain is needed to judge it, so an expired request is `403 request_expired` even if its chain would also fail, and `401 unresolvable_grantee`, though its status is `401`, is a chain refusal and comes after it.
 - **The `once` step comes last, after every refusal that could stop the handler.** Every `501` is reachable only after `check_permission` passes (§3.3), and `once_unsupported` keeps that rule. A record written for a request that is then refused would make a later `409` say *"it was admitted"* when it was not. **So it comes after operation-existence too**, which §6.5 tests inside the handler step: a `once` request naming an operation the handler does not implement is `501 unsupported_operation` and is not recorded. A refusal the handler's body makes once it runs (a Level-2 path check, §6.3) is an outcome, and the record stands (§4.2b item 6).
+- **A check by a named signer is `signature_verifies` `[MUST]` (0.8.3.30).** Every check that a named signer signed a target, where the candidate signatures are drawn from an envelope's `included`, IS this predicate: it holds when ANY candidate with that target and that signer verifies. A check that selects one candidate — by target, by signer, by position, by any key — and then judges it is non-conformant, because `included` is outside the signed root and anyone who can add to it chooses what is selected. The sites in this document are examples, not the boundary: the request's own signature (step 2); each chain link and each multi-sig constituent (§5.5); the writer check (§5.5); the session proof, in both directions (§4.6 step 2, §4.7); a response's signature (§6.5); and any count of verifying constituents.
+- **What a check verified is what its caller uses `[MUST]` (0.8.3.30).** A reader downstream of the check — the identity a session records for its peer, the key a later step verifies against, the entity a handler persists — takes the candidate that satisfied the check, and does not select again from `included`. A second reader that re-derives *the* entity by another rule can land on a different candidate than the one that verified.
 - **The order is of checks, not of functions.** Where one routine performs several steps — a chain verifier that also checks validity — the peer runs them in this order inside it; judging the deadline on the routine's result places it after the chain, which is wrong.
 
 ```
@@ -2533,9 +2547,8 @@ verify_request(envelope, local_peer_id, verify_ctx):
   return ALLOW
 
 signature_verifies(target_hash, signer_id, signer, included):
-  ; Every signature verification by a named signer (0.8.3.29): the request's
-  ; own signature (step 2), a single-sig chain link, and each constituent of
-  ; a multi-sig granter (§5.5). True when ANY signature in
+  ; Every check that a named signer signed a target IS this predicate (the
+  ; rule above, 0.8.3.30); the sites are examples, not the boundary. True when ANY signature in
   ; included with this target AND this signer verifies; signatures by other
   ; signers, and ones by this signer that do not verify, are ignored. A
   ; first-match lookup by target alone lets anyone who can add to included
@@ -2550,22 +2563,15 @@ signature_verifies(target_hash, signer_id, signer, included):
         return true
   return false
 
-find_signature_by_signer(target_hash, signer_id, included):
-  ; Locates a signature by BOTH target and signer. It does not decide one:
-  ; every verification uses signature_verifies above, because the first match
-  ; by signer may be one that does not verify (0.8.3.29).
-  ; Signature lookups are scoped to the envelope's included (signatures are wire
-  ; artifacts); identity-entity lookups follow each call site's resolution scope.
-  for hash, entity in included:
-    if entity.type == "system/signature":
-      if hash_equals(entity.data.target, target_hash) and
-         hash_equals(entity.data.signer, signer_id):
-        return entity
-  return null
-
-matches_scope(value, scope, dimension_type, local_peer_id):
+matches_scope(value, scope, dimension_type, local_peer_id, pattern_frame):
   ; Scope check for a grant dimension. Returns true if `value` is included
   ; and not excluded by `scope`.
+  ;
+  ; pattern_frame (0.8.3.32): the granter of the capability that carries
+  ; `scope` for the resources dimension (§5.5a); local_peer_id for handlers
+  ; (§5.4). It frames the pattern and never the value. Absent, it is
+  ; local_peer_id; it matters only on a path-scope dimension, since id-scope
+  ; is matched literally and never canonicalized.
   ;
   ; DISPATCHES ON THE DIMENSION'S TYPE (0.8.1 F40; pseudocode corrected
   ; 0.8.2.16; SOURCE of the type corrected 0.8.2.22). This is NOT a uniform
@@ -2588,7 +2594,7 @@ matches_scope(value, scope, dimension_type, local_peer_id):
   ;   system/capability/id-scope    (operations, peers)   -> literal match
   matched = false
   for pattern in scope.include:
-    if scope_value_matches(value, pattern, dimension_type, local_peer_id):
+    if scope_value_matches(value, pattern, dimension_type, local_peer_id, pattern_frame):
       matched = true
       break
   if not matched: return false
@@ -2614,12 +2620,12 @@ matches_scope(value, scope, dimension_type, local_peer_id):
       ; matching nothing under the id-scope grammar) canonicalized to the
       ; sentinel and denied every operation.
       if dimension_type == "system/capability/path-scope":
-        if canonicalize(pattern, local_peer_id) == NEVER_MATCH: return false
-      if scope_value_matches(value, pattern, dimension_type, local_peer_id):
+        if canonicalize(pattern, pattern_frame) == NEVER_MATCH: return false
+      if scope_value_matches(value, pattern, dimension_type, local_peer_id, pattern_frame):
         return false
   return true
 
-scope_value_matches(value, pattern, scope_type, local_peer_id):
+scope_value_matches(value, pattern, scope_type, local_peer_id, pattern_frame):
   ; The one place the two scope types differ. Both arms are specified in
   ; §5.2 ("Scope types" and "id-scope pattern grammar"); this transcribes them.
   if scope_type == "system/capability/id-scope":
@@ -2633,8 +2639,9 @@ scope_value_matches(value, pattern, scope_type, local_peer_id):
       return starts_with(value, strip_suffix(pattern, "*"))   ; literal segment-prefix
     return value == pattern
   ; path-scope: canonicalize both sides, then pattern-match (§1.4, §5.4).
+  ; The value is read locally; the pattern in its frame (0.8.3.32).
   return matches_pattern(canonicalize(value, local_peer_id),
-                         canonicalize(pattern, local_peer_id))
+                         canonicalize(pattern, pattern_frame))
 
 is_canonical_peer_id(p):
   ; 0.8.3.21. True when p is a peer-id in the one form §1.5 admits for its
@@ -2753,13 +2760,20 @@ check_permission(execute, capability, handler_pattern, local_peer_id):
   operation = execute.data.operation
   target_peer = extract_peer(execute.data.uri, local_peer_id)
   resource_target = execute.data.resource                          ; may be null
+  ; FRAMES (0.8.3.32). The resources dimension is read in the presented
+  ; capability's granter's frame (§5.5a surface 1); handlers, operations and
+  ; the peers default are read locally (§5.4, §1.4). The granter resolves
+  ; through the request's view, `ctx` (§5.1 `resolve`), as check_path_permission's
+  ; does (§6.3).
+  frame = frame_of(capability, local_peer_id, ctx)
+  if frame is null: return DENY
 
   for grant in capability.data.grants:           ; absent or not an array: no grants
     if not grant_readable(grant):                 ; §3.6, 0.8.3.24 -- before any dimension
       continue
-    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id):
+    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id, local_peer_id):
       continue
-    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id):
+    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id, local_peer_id):
       continue
     ; `peers` is matched literally under the id-scope grammar, with no §5.4
     ; path transforms. §1.5 admits one form per key_type, so equal identities
@@ -2771,11 +2785,11 @@ check_permission(execute, capability, handler_pattern, local_peer_id):
     peers_scope = grant.peers or {include: [local_peer_id]}
     if not is_canonical_peer_id(target_peer):
       continue
-    if not matches_scope(target_peer, peers_scope, "system/capability/id-scope", local_peer_id):
+    if not matches_scope(target_peer, peers_scope, "system/capability/id-scope", local_peer_id, local_peer_id):
       continue
     ; Resource check — only when resource is present
     if resource_target is not null:
-      if not check_resource_scope(resource_target, grant.resources, local_peer_id):
+      if not check_resource_scope(resource_target, grant.resources, local_peer_id, frame):
         continue
     return ALLOW
   return DENY
@@ -2805,13 +2819,15 @@ check_grant_covers(handler_path, operation, resource_target, capability, local_p
     return DENY      ; an absent capability has no grants — fail closed (0.8.3.19)
   target_peer = extract_peer(handler_path, local_peer_id)
   handler_pattern = handler_path
+  frame = frame_of(capability, local_peer_id, ctx)      ; as check_permission (0.8.3.32)
+  if frame is null: return DENY
 
   for grant in capability.data.grants:           ; absent or not an array: no grants
     if not grant_readable(grant):                 ; §3.6, 0.8.3.24 -- before any dimension
       continue
-    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id):
+    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id, local_peer_id):
       continue
-    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id):
+    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id, local_peer_id):
       continue
     ; `peers` is matched literally under the id-scope grammar, with no §5.4
     ; path transforms. §1.5 admits one form per key_type, so equal identities
@@ -2823,10 +2839,10 @@ check_grant_covers(handler_path, operation, resource_target, capability, local_p
     peers_scope = grant.peers or {include: [local_peer_id]}
     if not is_canonical_peer_id(target_peer):
       continue
-    if not matches_scope(target_peer, peers_scope, "system/capability/id-scope", local_peer_id):
+    if not matches_scope(target_peer, peers_scope, "system/capability/id-scope", local_peer_id, local_peer_id):
       continue
     if resource_target is not null:
-      if not check_resource_scope(resource_target, grant.resources, local_peer_id):
+      if not check_resource_scope(resource_target, grant.resources, local_peer_id, frame):
         continue
     return ALLOW
   return DENY
@@ -2890,7 +2906,10 @@ effective_targets(resource_target, local_peer_id):
     out.append(target)        ; the RAW survivor, not ct (0.8.2.21)
   return out
 
-check_resource_scope(resource_target, grant_resources_scope, local_peer_id):
+check_resource_scope(resource_target, grant_resources_scope, local_peer_id, pattern_frame):
+  ; pattern_frame (0.8.3.32): the frame the GRANT's patterns are read in --
+  ; its capability's granter (§5.5a). The request's targets and the caller's
+  ; own excludes are the caller's request to this peer and are read locally.
   ; Full scope check. The effective target scope must be within the effective
   ; grant scope (includes minus grant excludes). Behaviour is unchanged from
   ; 0.8.2.19 except that the effective set is now NAMED rather than computed
@@ -2920,7 +2939,7 @@ check_resource_scope(resource_target, grant_resources_scope, local_peer_id):
         return false
 
     ; Target must be covered by grant include.
-    if not is_covered_by(ct, grant_include, local_peer_id):
+    if not is_covered_by(ct, grant_include, pattern_frame):
       return false
 
     if is_pattern(ct):
@@ -2928,7 +2947,7 @@ check_resource_scope(resource_target, grant_resources_scope, local_peer_id):
       ; the caller must have a corresponding exclude that covers it.
       ; Otherwise the effective target includes paths the grant forbids.
       for ge in grant_exclude:
-        cge = canonicalize(ge, local_peer_id)
+        cge = canonicalize(ge, pattern_frame)
         ; AN UNMATCHABLE EXCLUDE EXCLUDES EVERYTHING (0.8.2.21 ruling (b)) —
         ; see matches_scope and the concrete arm below. THIS ARM IS FIRST:
         ; the overlap test below CONTINUEs on a sentinel, which skips the
@@ -2945,7 +2964,7 @@ check_resource_scope(resource_target, grant_resources_scope, local_peer_id):
     else:
       ; Concrete target: must not be in grant exclude.
       for ge in grant_exclude:
-        cge = canonicalize(ge, local_peer_id)
+        cge = canonicalize(ge, pattern_frame)
         ; Unmatchable exclude excludes everything (0.8.2.21) — see
         ; matches_scope. Without this arm a grant exclude the granter
         ; misspelled carves out NOTHING and the grant is wider than written.
@@ -2955,10 +2974,12 @@ check_resource_scope(resource_target, grant_resources_scope, local_peer_id):
 
   return true
 
-is_covered_by(path_or_pattern, pattern_set, local_peer_id):
-  ; True if some pattern in the set covers the input.
+is_covered_by(path_or_pattern, pattern_set, frame):
+  ; True if some pattern in the set covers the input. `frame` is the frame the
+  ; SET is read in: a grant's granter for a grant's patterns, the local peer
+  ; for the caller's own excludes (0.8.3.32).
   for p in pattern_set:
-    if matches_pattern(path_or_pattern, canonicalize(p, local_peer_id)):
+    if matches_pattern(path_or_pattern, canonicalize(p, frame)):
       return true
   return false
 
@@ -2983,11 +3004,15 @@ is_pattern(path):
   return path contains "*"
 
 extract_peer(uri, local_peer_id):
-  ; Extract the peer ID from a URI path.
-  ; Short-form paths (no peer prefix) belong to the local peer.
-  first = first_segment(uri)
-  if is_peer_id(first): return first
-  return local_peer_id
+  ; The peer a uri targets: the first segment of its dispatch_path (§1.4).
+  ; One parser, so this function and the dispatch chain cannot disagree.
+  ; A peer-relative uri targets the local peer because canonicalization
+  ; qualifies it with local_peer_id. A uri dispatch_path refuses targets
+  ; NO peer: an `entity://` authority that is not a peer_id is not a URI
+  ; (§1.4 grammar), and it is never read as the local peer (0.8.3.31).
+  canonical = dispatch_path(uri, local_peer_id)
+  if canonical is error: return NO_PEER
+  return split(canonical[1:], "/")[0]
 ```
 
 **Verification context (`verify_ctx`).** The `verify_request` algorithm takes a `verify_ctx` parameter — a **peer-level verification context** constructed by the dispatch chain at the wire boundary, before handler resolution. It is distinct from the handler execution context (built at §6.5's handler-context step, after the handler is resolved). The verification context contains peer-level services that the peer already exposes:
@@ -3109,6 +3134,9 @@ canonicalize(path, local_peer_id):
   ; every normative call site of this function is a matcher with no error
   ; channel to consume one (R11). The diagnostic belongs at admission (§6.5),
   ; which has a caller to answer.
+  ; URI form first (0.8.3.30): entity://{p}/x is /{p}/x. normalize is the
+  ; identity on every input that does not start with entity://.
+  path = normalize(path)                                   ; §1.4
   ; Reserved — directory-relative paths (§1.4).
   if path starts with "./" or path starts with "../":
     return NEVER_MATCH
@@ -3121,6 +3149,15 @@ canonicalize(path, local_peer_id):
   ; Includes bare "*" → /{local_peer_id}/* (local peer, all paths).
   return "/" + local_peer_id + "/" + path
 
+path_rules_hold(path):
+  ; §1.4's path rules, the one site (0.8.3.30). Called by
+  ; validate_absolute_path (dispatch, storage) and by §6.5 admission on
+  ; each normalized resource entry.
+  for ch in path:
+    if code_point(ch) <= 0x1F or code_point(ch) == 0x7F: return false
+  if path contains "//": return false
+  return true
+
 validate_absolute_path(path):
   ; MUST be called after canonicalization on all tree paths (dispatch, storage,
   ; entity data path-reference fields). Every absolute path in the system MUST
@@ -3131,6 +3168,8 @@ validate_absolute_path(path):
   ; segment is not a peer_id. This is the designed destination for the
   ; diagnostic canonicalize can no longer raise.
   ; EVERY CALLER MUST CONSUME THIS RETURN (0.8.2.20) — see the rule below.
+  if not path_rules_hold(path):
+    return error("path rules (§1.4)")
   if not starts_with(path, "/"):
     return error("not absolute")
   segments = split(path[1:], "/")   ; skip leading /
@@ -3290,7 +3329,7 @@ the point of use.
 > the connection task. **This is `0.8.2.20`'s `G6` class one layer down — a declared contract no call site honours —
 > with the verdict not merely discarded but converted into a crash.**
 
-Callers MUST canonicalize both the path and the pattern before calling `matches_pattern`. The `check_permission` algorithm (§5.2) canonicalizes handlers and grant patterns using the local peer_id. Handler path-level checks (§6.3) do the same for data paths. Canonicalization ensures all paths and patterns are absolute — `/*/` always has a real peer_id to strip, and peer-relative grant patterns match their absolute equivalents.
+Callers MUST canonicalize both the path and the pattern before calling `matches_pattern`. The `check_permission` algorithm (§5.2) canonicalizes **request paths and handler patterns** against the local `peer_id`, and **a grant's resource patterns against the `peer_id` of the granter of the capability that carries it** (§5.5a) (0.8.3.32). Handler path-level checks (§6.3) do the same for data paths and the patterns they are checked against. Two capabilities compared with each other — a child and its parent, a mint and the capability that authorized it — are each canonicalized in their own granter's frame before they are compared (§5.6). Canonicalization ensures all paths and patterns are absolute — `/*/` always has a real peer_id to strip, and peer-relative grant patterns match their absolute equivalents.
 
 **No reverse canonicalization.** There is no operation that removes a peer ID prefix from a path. Canonicalization is one-directional: peer-relative → absolute. If a handler needs a key relative to a known prefix (e.g., for trie binding construction), it MUST trim the full known prefix (`/{known_peer_id}/{known_prefix}`), not strip an arbitrary peer ID. Stripping an arbitrary peer ID loses information in multi-peer scenarios: `/{peerA}/data/file` stripped to `data/file` is indistinguishable from `/{peerB}/data/file` stripped to `data/file`. Trimming a known prefix preserves the invariant that the caller knows exactly which peer's data it is operating on.
 
@@ -3641,11 +3680,12 @@ This is the documented consequence of §5.5a's granter-frame canonicalization, n
 
 **Operator-facing consequence**: cross-peer cap minting helpers (test fixtures, integration test scaffolds, role-derived token helpers, multi-sig helpers, **continuation install helpers**) MUST use explicit cross-peer form for cap resources. *(Continuation install helpers are named explicitly because they are the only class on this list reachable in production rather than in test scaffolding: a `dispatch_capability` is minted by one peer, persisted at another, and later wielded by that second peer against its own namespace — the foreign-granter case, by construction, on every install. `EXTENSION-CONTINUATION` §3.5 carries the worked example.)* Helpers that use peer-relative form on foreign-granted caps are non-conformant. Conformance vector: `captok_form_dispatch_minted_pl_presented_xpeer` (V2(a), per GUIDE-CONFORMANCE §9).
 
-**§5.5a applies on three surfaces (normative).** The granter-frame canonicalization rule above applies wherever a capability's resource patterns are matched against a target path:
+**§5.5a applies on four surfaces (normative; the fourth 0.8.3.32).** The granter-frame canonicalization rule above applies wherever a capability's resource patterns are matched against a target path:
 
 1. **Dispatch boundary** — when `verify_request` checks whether a presented capability covers an incoming request's target path. Conformance gate: V2(a) `captok_form_dispatch_minted_pl_presented_xpeer`.
 2. **Chain attenuation per-link** — when `verify_capability_chain` walks parent → child links and checks `is_attenuated(child, parent)`, the resource subset-check on each link MUST canonicalize each side against THAT link's own granter `peer_id`. Conflating the per-link frames lets a foreign-granted bare `*` (which should canonicalize to `/{granter}/*`, the granter's own namespace) silently canonicalize to the verifier's `/{verifier}/*` and falsely pass attenuation. Conformance gates: `AUTHZ-ATTENUATION-FOREIGN-GRANTER-1` (V1' standard), `AUTHZ-ATTENUATION-FOREIGN-GRANTER-DEEP` (4-link, two foreign mids — rules out first/last-link special-casing), `AUTHZ-ATTENUATION-FOREIGN-GRANTER-WILDCARD-LEAF` (wildcard-vs-wildcard subset arithmetic).
 3. **Handler-internal re-check** — when a handler re-authorizes a params-derived path per §3.2 (confused-deputy) against the caller's capability, the resource pattern MUST canonicalize against the capability's granter `peer_id`. **Gated indirectly by V2(a) in iterate-all-grants architectures** (the common case): any cap whose grant would escalate via params-path re-check also trips V2(a) at dispatch, because the same canonicalization site governs both checks. Impls that ship a **grant-indexed re-check** architecture (where a specific grant is consulted at re-check rather than iterate-all-admits-first-match) MUST canonicalize the re-check resource pattern against the source grant's granter; conformance gating for such architectures is out of scope here (no current implementation exhibits this shape).
+4. **A mint at a caller's request** (0.8.3.32) — whenever a peer creates or signs authority because a caller asked (§6.2 *Mints at a caller's request*: `request`, `configure`, `register`, and every extension mint on a caller's behalf), the subset check reads **what is minted in the minting peer's frame** and **the presented capability in its granter's frame**: `canon(new, local_peer_id) ⊆ canon(presented, granter(presented))`, resources dimension only; handlers and the `peers` default are local on both sides (§5.4, §1.4). A multi-sig root's frame is the evaluating peer's. **Both single-frame readings are non-conformant**: reading both sides locally admits a mint outside the presented capability and refuses one inside it; reading both sides in the caller's frame admits a mint the caller's granter never wrote. `delegate` is bounded by its parent link under surface 2 and is not a mint under this surface. A peer-relative pattern in a foreign-granted capability is not refused: read in its granter's frame, it names the granter's namespace and grants nothing beyond it.
 
 **Dual-bug-shape footnote (informative).** TWO structurally distinct implementation architectures can exhibit the per-link chain-walk bug class:
 
@@ -3672,9 +3712,18 @@ Child MUST be <= parent (can only restrict, never amplify). Exclude checking is 
 
 ```
 is_attenuated(child, parent, local_peer_id):
-  ; 1. Every child grant must be covered by some parent grant
+  ; 1. Every child grant must be covered by some parent grant.
+  ;    Each side's resources are read in its own granter's frame (§5.5a
+  ;    surfaces 2 and 4) BEFORE any subset arithmetic, so excludes -- whose
+  ;    test reverses the operands -- never see a frame swapped with its
+  ;    pattern (0.8.3.32).
+  child_frame  = frame_of(child, local_peer_id, ctx)
+  parent_frame = frame_of(parent, local_peer_id, ctx)
+  if child_frame is null or parent_frame is null: return false
   for child_grant in child.data.grants:
-    if not grant_covered_by(child_grant, parent.data.grants, local_peer_id):
+    if not grant_covered_by(absolute(child_grant, child_frame),
+                            [absolute(g, parent_frame) for g in parent.data.grants],
+                            local_peer_id):
       return false
 
   ; 2. Child expiration must not exceed parent's
@@ -3684,6 +3733,31 @@ is_attenuated(child, parent, local_peer_id):
     if child.data.expires_at > parent.data.expires_at: return false
 
   return true
+
+granter_peer_id(cap, ctx):
+  ; The peer_id of a single-sig capability's granter (0.8.3.32). `granter` is
+  ; the hash of the granter's system/peer; it resolves through the request's
+  ; view (§5.1 `resolve`; in chain verification, as `included[hash]` does,
+  ; §5.5), and its peer_id is DERIVED (§7.4 peer_id_of), never read. null
+  ; when it does not resolve: every caller denies, and none falls back to the
+  ; local frame (§6.5).
+  peer = resolve(cap.data.granter, ctx)
+  if peer is null: return null
+  return peer_id_of(peer)
+
+frame_of(cap, local_peer_id, ctx):
+  ; The frame cap's resources are read in (§5.5a). A single-sig capability's
+  ; granter -- for a capability the local peer granted, or is about to sign,
+  ; that is local_peer_id -- and for a multi-sig root, which has no single
+  ; granter, the evaluating peer's (0.8.3.32).
+  if cap.data.granter is not a hash: return local_peer_id     ; multi-sig root
+  return granter_peer_id(cap, ctx)
+
+absolute(grant, frame):
+  ; The grant with every resources include and exclude canonicalized against
+  ; `frame` (§5.4). handlers, operations and peers are returned unchanged:
+  ; handlers and the peers default are read locally (§5.4, §1.4). grant_subset
+  ; and scope_subset then receive absolute resource patterns only (0.8.3.32).
 
 grant_covered_by(child_grant, parent_grants, local_peer_id):
   ; A child grant is covered if SOME parent grant authorizes
@@ -3989,9 +4063,38 @@ Capability Handler:
 Connection Handler:
   pattern:    "system/protocol/connect"
   operations: { authenticate: {...}, renew: {...} }   ; hello is the responder's first frame, not an operation (§4.1)
+
+Signature Handler:                                    ; [MUST] for a peer that hosts any handler that keeps a signature (0.8.3.31)
+  pattern:    "system/signature"
+  operations: {
+    keep: {input_type:  "system/signature/keep-request",
+           output_type: "system/signature/keep-result"}
+  }
+
+system/signature/keep-request := {
+  fields: {
+    signature: {type_ref: "system/signature"}   ; the signature to keep
+    identity:  {type_ref: "system/peer"}        ; the identity `signer` names
+  }
+}
+
+system/signature/keep-result := {
+  fields: {
+    path:   {type_ref: "primitive/string"}      ; the invariant pointer
+    stored: {type_ref: "primitive/bool"}        ; false when a signature that verifies was already there
+  }
+}
 ```
 
-Implementations MUST provide the tree, handlers, connection, **and capability** handlers. Capability tokens MAY also be exchanged via connection setup and envelope inclusion (§4.4) without invoking the capability handler — the handler is the runtime entry point for in-band capability management, while §4.4 covers initial-grant delivery. Implementations MUST provide all four operations on the capability handler (`request`, `revoke`, `configure`, `delegate`). Implementations SHOULD provide the types handler. Type data at `system/type/*` paths is accessed through the tree handler (§6.3). The types handler provides the `validate` operation for entity validation against type definitions. The type extension (EXTENSION-TYPE.md) adds further operations (compare, converge, compatible, adopt, reconcile).
+Implementations MUST provide the tree, handlers, connection, **and capability** handlers. Capability tokens MAY also be exchanged via connection setup and envelope inclusion (§4.4) without invoking the capability handler — the handler is the runtime entry point for in-band capability management, while §4.4 covers initial-grant delivery. Implementations MUST provide all four operations on the capability handler (`request`, `revoke`, `configure`, `delegate`). Implementations SHOULD provide the types handler. Type data at `system/type/*` paths is accessed through the tree handler (§6.3). The types handler provides the `validate` operation for entity validation against type definitions. The type extension (EXTENSION-TYPE.md) adds further operations (compare, converge, compatible, adopt, reconcile). The signature handler is required of a peer that hosts a handler that keeps a signature, and only of that peer (0.8.3.31).
+
+**The signature handler (0.8.3.31).** **`keep` stores a signature at its invariant pointer, and stores nothing that does not verify `[MUST]` (0.8.3.31).** The fields locate: the pointer and the key are the ones `signer` and `target` name. `signer` is a content hash, so the request carries the identity it names: `identity` is required, and it is that identity only when its `content_hash` equals `signer` and it is exactly `{public_key, key_type}` (§3.5). **Both checks are on `identity` as carried `[MUST]` (0.8.3.31):** its members as received, and the `content_hash` of the `system/peer` entity whose `data` is the map as received. A handler that decodes `identity` into a fixed shape and judges the rebuilt value has judged a different identity. The handler derives `signer_peer_id` from `identity` (§7.4) and verifies `signature` over `target` under its key (§7.3, strict). **The peer's own `keep` and a remote caller's differ `[MUST]` (0.8.3.32).** When the peer keeps a signature as its own effect (§6.5 *Who keeps a signature*), it checks the request, the identity, the key type and the bytes in the order below, and then that it holds T — bound at a path or retained as a declared effect (below); the pointer is the signer's. **When a remote caller asks**, the dispatcher's scope check (§6.1) runs first and applies the `keep` grant to P, so a 403 it returns precedes every answer below; the handler then checks in this order, and answers the first that fails: the request against `keep-request`, including `identity` against `system/peer` → **`400 invalid_params`**; the effective targets of `resource` (§5.2, after the caller's excludes) are exactly one concrete path P → **`400 path_required`**, **`400 ambiguous_resource`** or **`400 malformed_resource`** as §3.3 assigns them; `signature.signer` is the request's `author`, and P is not under a `system/signature/` path → **`400 invalid_params`**; `identity` is the identity `signer` names, in the floor shape → **`400 signature_unverified`**; its `key_type` is one the peer verifies (§7.3) → **`400 unsupported_key_type`** (§1.5); the bytes verify → **`400 signature_unverified`**; a `system/tree:get` of P by this caller would pass `check_caller_path` (§6.3) — the presented capability, its resources read in its granter's frame (§5.5a surface 3; a multi-signature root, and a capability the peer itself granted, in the evaluating peer's frame), and `system/tree`'s serve bound → **`403 capability_denied`**; the entity bound at P is the one `target` names → **`404 target_not_held`**. **`keep` answers *held* only at a path the caller may read `[MUST]`:** every check before the last reads the request, the caller's capability and the serve bound, never the peer's state, so the last answer is exactly the one `get P` would already have given. For a remote caller the `identity` and `key_type` checks cannot fail once the session is accepted — the author's identity and key were verified at the handshake — so they are listed for their place in the order and are exercised by the peer's own `keep`. **For the peer's own `keep`, a target is held** while it is bound at a path in the peer's tree, or retained as an effect a specification declares (an extension's stored authority, a version a history extension retains, the peer's own grants and seed capability, and the authority `register` and `configure` store for later, §6.5). **A retention ends when the authority it serves is no longer bound `[MUST]` (0.8.3.31)**, however that happens: the operation that ends it (`unregister`, a policy entry's removal), a plain removal of the binding, or a write that replaces it (a `register` at the same pattern, a `configure` at the same key). The release follows the write that ends the binding, never precedes it. It is decided per target: a target that an authority still bound relies on stays held, so a replacement that relies on the same link releases nothing of it. **§6.9a.1's canonicalization ends nothing: it moves the entry to its canonical key, and the retention moves with it.** The rewritten entry is the same authority, relying on the same chain, so there is no point at which the chain is not held. **For a remote caller, a target is held only when it is bound at P (0.8.3.32).** Content in the content store for no declared reason is not held: when it is collected is the implementation's choice (§6.3), and `keep` never reads it. **`keep` reads nothing from its envelope's `included`:** a target or an identity carried only by the `keep` request is not held, and nothing the request carries is consulted in place of `identity`. Otherwise it stores the entity at `/{signer_peer_id}/system/signature/{hex(target)}`, unless that pointer already holds an entity that verifies, in which case it changes nothing and answers `stored: false`; in both cases it stores `identity` in its content store. For a remote caller the pointer is the author's: `/{author_peer_id}/system/signature/{hex(target)}`. **A signature pointer is never a held location for a remote caller (0.8.3.32)**, so a kept signature is never itself kept at a remote caller's request. Where the signature came from (an envelope's `included`, a fetch, a sync) confers nothing and is not checked: verification is the whole admission.
+
+**A kept signature lasts as long as the peer holds its target `[MUST]` (0.8.3.31).** It is retained while the peer holds the entity it signs, in the sense above, and becomes collectable when the peer does not; when it is then collected is the implementation's choice. Holding a signature is never a reason to hold its target. No operation removes a kept signature at a keeper's request: two parties that keep one signature keep one entry, and neither can remove it from under the other. **The identity `keep` stored lasts as long as a kept signature names it**; holding an identity is never a reason to hold a signature or a target.
+
+**Authority is on the operation, not on paths.** A caller is authorized for `keep` by a grant naming the handler and the operation, like any other operation (§5.2). The store at the pointer is the peer's own write, made under `keep`'s contract (§6.8, peer-level writes), so no grant over any `system/signature/` path is issued for it, to this handler or to any other. A handler in the peer's own process MAY reach `keep` through its execution context (§6.8); the contract is the same. A peer SHOULD NOT grant tree write under any `system/signature/` path, to its own handlers included: `keep` is how a party other than the peer stores a signature, and a handler of the peer's own keeps one through `keep` as well.
+
+**A peer that hosts the handler at `system/signature` registers `system/signature/keep-request` and `system/signature/keep-result`** at `system/type/*`, as §3.7's handler-op type convention says of every handler it installs. Neither is in the §9.5 floor, which does not move.
 
 **Capability handler operation status codes.** A capability handler that registers but does not implement an operation MUST return status **501 `unsupported_operation`** for that operation. The three status codes the handler emits are distinct:
 
@@ -4027,7 +4130,7 @@ The handlers handler manages handler lifecycle. The `register` operation execute
 
 **A compiled handler the peer installs itself with an empty grant scope receives no grant, so writes 3 and 4 do not occur for it `[MUST]` (0.8.3.27).** *Compiled* means it has no `expression_path`: it runs only code the peer bound itself. Its *grant scope* is `requested_scope` and `internal_scope` (step 3 of the algorithm below), and it is empty when each is absent or empty (0.8.3.29); `max_scope` does not count, because it is the serve bound and confers nothing (§6.8). An entity that authorizes nothing and exists only to be identical to its neighbours is state without a job, and one revocation marker would name all of them. **A `register` at a caller's request always performs all five writes**, empty grant scope or not: that grant's `minted_under` is the only link from the installed handler back to the token that authorized it (*Mints at a caller's request*, rule 3). **A handler with an `expression_path` always receives its grant**, empty or not: it runs code from the tree, and its grant is the only evidence that the code came through `register` (§6.8).
 
-The `unregister` operation unbinds the manifest, the interface and the grant, and **removes no signature** — a verified signature binding is never displaced (§3.5, 0.8.3.26). **A path that holds no `system/handler` entity answers `404 not_registered` and nothing is unbound:** `unregister` never removes a revocation marker or a policy entry.
+The `unregister` operation unbinds the manifest, the interface and the grant, and **removes no signature** (0.8.3.31). **A path that holds no `system/handler` entity answers `404 not_registered` and nothing is unbound:** `unregister` never removes a revocation marker or a policy entry.
 
 **Behavioral presence is normative** (v7.74 §6.13(a)). A peer claiming `--profile core` (§9.0) MUST execute the five writes above when `register` is invoked at a caller's request; returning `501 unsupported_operation` for `register` or `unregister` is non-conformant. The §9.5 type-floor publication of `register-request` / `register-result` is necessary but not sufficient — the operation's behavioral presence (not just the vocabulary) is the conformance contract.
 
@@ -4084,7 +4187,7 @@ A value that is not all lowercase hex takes the same code here as in a `peers` s
 1. Resolves the caller's authenticated identity (§5.5; the identity attached to the EXECUTE envelope's signature).
 2. Looks up the policy entry at `system/capability/policy/{caller_peer_hex}`; falls back to `system/capability/policy/default` if no specific match (v7.63 F8 — was `policy/*`).
 3. Validates the request payload's `grants` (the caller's specific ask) as a subset of BOTH:
-   - The caller's authenticated cap's grants (attenuation floor — §5.2 `matches_scope`).
+   - The caller's presented capability's grants, **each side read in its own frame** (§5.5a surface 4, 0.8.3.32): the ask in this peer's frame, the presented capability in its granter's. The policy entry's grants are this peer's own and are read in its frame.
    - The matched policy entry's grants (per-peer ceiling), if a policy entry exists.
    If no policy entry exists AND the caller's authenticated cap does not cover the request, returns `403 scope_exceeds_authority`. If a policy entry exists but the request exceeds either bound, also returns `403 scope_exceeds_authority`.
 4. Mints a token with the request's `grants` (now validated as bounded by both ceilings) and with **`expires_at` bounded by every applicable ceiling (normative — 0.8.1, CAP-5)**:
@@ -4108,9 +4211,11 @@ A value that is not all lowercase hex takes the same code here as in a `peers` s
 
 **Mints at a caller's request `[MUST]` (0.8.3.26).** A token grants what it grants, so nothing a peer creates on its holder's behalf grants more; `request` says so above (step 3), and this paragraph says it of every other mint. **Whenever a peer creates or signs authority because a caller asked** — a handler's grant at `register`, a policy entry at `configure`, a token an extension mints on the caller's behalf — it is attenuated from the caller's presented capability:
 
-1. **Scope.** What it grants ⊆ what the presented capability covers, by this section's subset relation for `request`; beyond it, **403 `scope_exceeds_authority`**.
+1. **Scope.** What it grants ⊆ what the presented capability covers, by this section's subset relation for `request`, each side in its own frame (§5.5a surface 4, 0.8.3.32); beyond it, **403 `scope_exceeds_authority`**.
 2. **Time.** It carries `expires_at` no later than the presented capability's; the peer sets it, the caller does not. A presented capability with no `expires_at` imposes none. A mint whose `expires_at` would not be later than its `created_at` (the mint time) is refused, **403 `capability_expired`**; a peer never stores a grant that is already empty.
 3. **Revocation.** It records the presented capability's content hash as **`minted_under`** (0.8.3.27), and whatever reads it — dispatch reading a handler's grant, a mint reading a policy entry — checks that link's validity and revocation (§5.1, §5.5). Revoking the caller's token revokes what it minted. `minted_under` is not a §5.5 chain link: no linkage is checked across it, and `parent` keeps §5.5's meaning only. **What this rule creates is the minting peer's stored authority, never a bearer credential:** its grantee is the peer itself, so it is never presented, and a presented capability any link of whose chain carries `minted_under` is refused **403 `capability_denied`** (§5.2 step 3).
+
+**The consequence is largest at `configure` (0.8.3.32).** A policy entry is not spent once: every later handshake and `renew` mints a bearer token from it (§4.4). An entry admitted wider than the presented capability is therefore a standing escalation to every peer it names, not a single over-wide token.
 
 The peer's own acts — startup, local configuration, the handlers it registers itself — are not at a caller's request, carry no `minted_under`, and are bounded by what they declare. This constrains nothing about what a token may contain: a caller who holds `*` may have the peer mint `*`. `delegate` is bounded as below by its parent link, and needs no further rule.
 
@@ -4294,6 +4399,10 @@ When `entity` is present: stores the entity in the content store and binds the p
 
 When `entity` is absent or null: removes the binding at the path. The entity remains in the content store (garbage collection is implementation-defined).
 
+**The path check comes before anything that reads the tree at the path `[MUST]` (0.8.3.31).** Once §5.2's order has admitted the request, `put` checks in this order: the path check (§5.4), then, for a write, `put` admission (structure, then hash, below), then the `expected_hash` precondition (§3.9), then, for a removal, whether a binding is at the path. A caller the path check refuses gets `403` whatever is bound there, whatever `expected_hash` it sent, and whatever `entity` it sent.
+
+**A removal answers for the binding it names `[MUST]` (0.8.3.31).** When a binding is at the path, it is removed and `put` answers `200`, the same success a write answers. When no binding is at the path, `put` answers **`404 not_found`** and changes nothing. The zero hash in `expected_hash` therefore never removes anything: on a bound path it is `409 hash_mismatch`, and on an unbound one `404`.
+
 **`put` admission — structure, then hash (normative, 0.8.2.11).** `put` is a **receipt** path. The submitter authors the entity; the peer validates what it received (§1.8 item 1) and **MUST NOT** author a submitted entity's `content_hash` on the submitter's behalf. Admission has two ordered steps:
 
 1. **Structure.** `put-request.entity` is typed `core/entity` (§3.9; `ENTITY-NATIVE-TYPE-SYSTEM.md` §8.1), whose three fields are all required. The submitted value is an entity when it is a **map** carrying a **non-empty text-string `type`**, a **present `data`** (any CBOR value — `primitive/any` is unconstrained, so null is a legal payload), and a **`content_hash` that is a well-formed `system/hash`** whose total byte length matches its format code (§1.2). A value failing **any** of those clauses — not a map, `type` absent / empty / not a text string, `data` absent, or `content_hash` absent or mis-sized — **is not an entity**, and `put` MUST refuse it **400 `invalid_request`** (`EXTENSION-TREE.md` Appendix A). A `content_hash` that is well-formed but names a format code the peer does not support is the separate §1.2 ingest-dispatch case and is refused **400 `unsupported_content_hash_format`** (§4.7's `unsupported_content_hash_format` row), not this row.
@@ -4354,16 +4463,16 @@ check_path_permission(operation, path, authority, handler_pattern, local_peer_id
   ; ctx.handler_grant) that is local_peer_id; for a foreign-granted one it is
   ; the granter's peer_id. A granter that does not resolve through the
   ; request's view refuses (§6.5) — never a fallback to the local frame.
-  frame = granter_peer_id(authority, ctx)
+  frame = frame_of(authority, local_peer_id, ctx)       ; §5.6 (0.8.3.32)
   if frame is null: return DENY
   for grant in authority.data.grants:            ; absent or not an array: no grants
     if not grant_readable(grant):                 ; §3.6, 0.8.3.24 -- listings inherit it
       continue
-    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id):
+    if not matches_scope(handler_pattern, grant.handlers, "system/capability/path-scope", local_peer_id, local_peer_id):
       continue
-    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id):
+    if not matches_scope(operation, grant.operations, "system/capability/id-scope", local_peer_id, local_peer_id):
       continue
-    if not matches_scope(canonical_path, grant.resources, "system/capability/path-scope", frame):
+    if not matches_scope(canonical_path, grant.resources, "system/capability/path-scope", local_peer_id, frame):
       continue
     return ALLOW
   return DENY
@@ -4587,10 +4696,17 @@ Frame received
   |       |   403 request_expired; capability chain, grantee; validity and
   |       |   revocation of every link, emitted after scope — §5.2 order)
   |       +- Admit the resource's paths (§5.4): each entry of
-  |       |   execute.resource.targets AND of execute.resource.exclude, as
-  |       |   written, breaking §1.4's path rules (a null byte, an empty
-  |       |   segment), or canonicalizing to NEVER_MATCH → 400 invalid_path
-  |       |   (both members and §1.4's rules, 0.8.3.29)
+  |       |   execute.resource.targets AND of execute.resource.exclude,
+  |       |   normalized (§1.4) and otherwise as written, breaking §1.4's
+  |       |   path rules (path_rules_hold, §5.4), or canonicalizing to
+  |       |   NEVER_MATCH → 400 invalid_path
+  |       |   (both members and §1.4's rules, 0.8.3.29; normalized, 0.8.3.30)
+  |       |   Admission does not call validate_absolute_path and does not
+  |       |   test the first segment: an entry may be a pattern (§3.2, §5.4).
+  |       |   A concrete entry whose first segment is not a peer-id is
+  |       |   admitted and answered by scope — check_resource_scope validates
+  |       |   every concrete target (§5.2), so it is 403 capability_denied
+  |       |   wherever it is not refused earlier (0.8.3.30)
   |       |   (0.8.2.20 — this is where the diagnostic canonicalize can no longer
   |       |    raise belongs: a step with a caller to answer, unlike a matcher)
   |       |   ⛔ IF this step also NARROWS targets to the effective set, the
@@ -4624,8 +4740,8 @@ Frame received
   |           (handler uses context for scope-aware execution per authority model)
   |
   +- Root is EXECUTE_RESPONSE?   (§3.3, 0.8.3.27)
-  |   +- Route by request_id (§6.11 (b)); accept only if signed by the peer
-  |   |   asked (a signature whose target is the root) and `request` names
+  |   +- Route by request_id (§6.11 (b)); accept only if signature_verifies
+  |   |   holds over the root for the peer asked (§5.2) and `request` names
   |   |   an envelope this caller sent and has not had answered
   |   |   → deliver to the waiting caller
   |   +- otherwise → DISCARD and count; nothing is written back
@@ -4647,15 +4763,16 @@ Connection pre-authorization is the sole dispatch special case. All other inboun
 
 **The address check is a gate, not an ordering preference (0.8.2.2; placed before verification 0.8.3.25).** The peer-ID check precedes verification and handler resolution, so a foreign-namespace URI is refused *as an address* and never becomes an authorization question — nor, since 0.8.3.25, an authentication one. Two consequences implementations MUST observe: an implementation MUST NOT reach the same refusal by stripping the foreign peer ID, resolving the local handler at the remaining path, and relying on §5.2 Dimension 4 to deny — that path returns `403`/`404` for what is specified as `400`, and it **allows** the request outright whenever the presented grant happens to carry a matching `peers` scope, which is a foreign-namespace privilege escalation. And because this step guarantees `target_peer == local_peer_id` downstream on the inbound path, Dimension 4's work is done on §1.4's **internal-dispatch** class, not here (§1.4, §3.6).
 
-**Envelope.included — carrying persists nothing `[MUST]` (0.8.3.26).** What an envelope's `included` carries — signatures, `system/peer` entities, capability links — is verified and visible through the **request's view** (`ctx`: the store plus what this request's `included` carries) for that dispatch alone, so a handler that looks one up finds it. Being carried writes nothing to the store or the tree. A signature persists only as part of an effect:
+**Envelope.included — carrying persists nothing `[MUST]` (0.8.3.26).** What an envelope's `included` carries — signatures, `system/peer` entities, capability links — is verified and visible through the **request's view** (`ctx`: the store plus what this request's `included` carries) for that dispatch alone, so a handler that looks one up finds it. Being carried writes nothing to the store or the tree. A signature persists only as the effect of a party that needs it later (0.8.3.31):
 
-- **an operation that binds an entity binds the verified signatures `included` carries over it**, as part of that entity's binding (§3.5), under the caller's capability for the operation;
 - **a handler that stores authority for later** persists exactly what verifying it later needs — each link, each link's verified signature, and the `system/peer` of each granter and grantee — and nothing else from `included`, decided against durable state, not the request's view (`EXTENSION-CONTINUATION`'s `install`, `EXTENSION-SUBSCRIPTION`'s and `EXTENSION-COMPUTE`'s stored grants; `register` and `configure`, §6.2);
 - **on an envelope this peer solicited** (its own request's response, its own subscription's notification) what it keeps is its own decision as the caller.
 
+**Who keeps a signature (0.8.3.31).** A signature is kept by the party that needs it after the request that carried it, as that party's own effect, for as long as what the signature means requires. The core consumes an envelope's signature and a signed response's within the operation, and keeps neither. A peer keeps the signatures over its own handler grants and seed capability (§6.2, §6.9a) at its own invariant pointers; `unregister` removes none of them (§6.2), and each is collectable once its grant is no longer held (§6.2, *the signature handler*). The holder of a capability keeps its links' signatures while it holds the capability, so that it can bundle them when the chain leaves it (§3.5). **The core decides nothing about an extension's signatures:** an extension whose operation relies on a signature after the request says, in its own specification, which signatures it keeps and over which targets, and keeps them through `system/signature:keep` (§6.2). A kept signature lasts as long as the peer holds what it signs. **A caller keeps only signatures it relies on (0.8.3.32):** a signature it received and does not use as evidence for anything it holds is not kept.
+
 **Every consumer resolves a request's entities through the request's view `[MUST]`**, and **a resolution that fails there is a refusal, never a fallback** to the local peer, a default frame, or anything else — including a presented capability's granter where it decides the frame the capability is evaluated in (§5.2, §6.3). A capability that is not carried and is named only by hash is not presented.
 
-**Signature binding.** Where an operation binds a signature, it binds it at the §3.5 invariant pointer `/{signer_peer_id}/system/signature/{hex(target)}`, deriving `signer_peer_id` from the signer's `(public_key, key_type)` (§7.4), only after the signature verifies; a slot holding one that does not verify is reclaimed by one that does, and a verified binding is never displaced (§3.5). The envelope's own signature — whose `target` is the root entity — is consumed by `verify_request` and never persisted.
+**Signature storage (0.8.3.31).** A peer that stores a signature stores it at the §3.5 invariant pointer `/{signer_peer_id}/system/signature/{hex(target)}`, deriving `signer_peer_id` from the signer's `(public_key, key_type)` (§7.4). A write that names a path is never relocated. The envelope's own signature, whose `target` is the root entity, is consumed by `verify_request` and never persisted.
 
 Request integrity (§5.2 `verify_request`) validates structure, signature, the author's deadline, capability chain, and grantee match; every hash was bound at the receive boundary before it (§1.8). Permission check (§5.2 `check_permission`) verifies the capability grants the operation on the resolved handler via the `handlers` field, the `operations` field, the `peers` field, and — when `resource` is present — the `resources` field against the resource target scope. All four dimensions must match from a single grant entry. When the resource target contains pattern targets, `check_resource_scope` performs full scope checking: every grant exclude that overlaps a target must be covered by a caller exclude (§5.2). The handler execution context provides the handler with: the handler's own grant (from `system/capability/grants/{pattern}`), its serve bound (§6.3 `serve_bound` — the manifest's `max_scope`, or the own grant when none is declared; 0.8.3.2), the caller's verified capability, the EXECUTE entity, the matched pattern, the URI suffix, and the resource target. The handler dispatches sub-requests with its own grant through standard EXECUTE dispatch; the caller's capability is available as context information (§6.8). Handler-level path authorization (§6.3 `check_path_permission`) is **not a secondary check** (§5.2, 0.8.2.20): it is sole enforcement when `resource` is absent, and when `resource` is present it authorizes the path the handler is about to touch — which is not always the request dispatch authorized. The subject is drawn from `effective_targets` (§5.2).
 
@@ -4772,7 +4889,7 @@ At dispatch time, the system resolves the handler's grant from `system/capabilit
 3. **Signature.** The signature verifies against the local peer's public key.
 4. **Temporal validity.** `not_before` and `expires_at` (if present) are within range.
 
-A grant that is present and fails any check is refused **403 `permission_denied`** (§3.3), for every handler (0.8.3.29). The dispatcher MUST NOT fall back to the caller's capability when the handler grant is missing or invalid — that would invert the ceiling model (the handler would run with the caller's authority instead of its own bounded grant).
+A grant that is present and fails any check is refused **403 `permission_denied`** (§3.3), for every handler (0.8.3.29). The signature over a peer's own grant is protected by how the peer scopes write capabilities over its own `system/signature/`: a party granted a write there can replace it, and the handler then fails closed. It cannot make a grant verify that the peer did not sign. The same holds for the seed capability (§6.9a). The dispatcher MUST NOT fall back to the caller's capability when the handler grant is missing or invalid — that would invert the ceiling model (the handler would run with the caller's authority instead of its own bounded grant).
 
 **Empty grants are valid.** A grant with an empty `grants` array (no scope entries) is a valid, signed grant for a pure-functional handler — the form a `register` at a caller's request and an entity-native handler take; a compiled handler the peer installs itself with an empty grant scope has none (§6.2, 0.8.3.27). The handler is registered, the grant is present and verified, but the handler has no impure authority. Any impure operation in the handler's expression or code fails its per-op capability check because nothing in the grant covers the target. This is correct — pure-functional handlers need no impure authority.
 
@@ -4872,7 +4989,7 @@ Steps 1-7 are implementation-internal. The observable state after initialization
 
 A conformant peer MUST establish, at initialization, **operable owner authority** over its own namespace `/{peer_id}/*` as a root capability (the **peer-owner capability**; artifact shape per §6.9a.0 — detached-signature or tree-as-trust-root). This peer-owner capability is the namespace-root authority from which all other grants attenuate.
 
-A peer MUST derive authenticate-time grants from a **declared identity → capability seed policy** that the peer reads at startup and consults during §4.6 authenticate. Hardcoded fork logic between `initialGrants()` / `openGrants()` (or equivalent debug-mode wildcards) is non-conformant.
+A peer MUST derive authenticate-time grants from a **declared identity → capability seed policy** that the peer reads at startup and consults during §4.6 authenticate. Hardcoded fork logic between `initialGrants()` / `openGrants()` (or an equivalent hardcoded wildcard that bypasses the seed-policy lookup) is non-conformant. **A declared wide policy is conformant and a hardcoded one is not (0.8.3.31):** the requirement is that the authority is derived from a declared policy entry, never that the entry is narrow (§6.9a.0, §6.9a.4).
 
 #### 6.9a.0 Owner-cap artifact shape (normative — both forms floor-conformant)
 
@@ -4891,7 +5008,7 @@ Both shapes are correct expressions of operable owner authority for entries the 
 **The seed policy** is a declared mapping of `(grantee_identity, scope, bounds)` entries, with a `default` entry for identities not explicitly named. The minimum required entries:
 
 - **`self` entry**: grantee = the peer's own identity; scope = full over `/{peer_id}/*` (the owner capability). Materialized eagerly at peer-init; entity-native and queryable.
-- **`default` entry**: grantee = any other authenticated identity not explicitly named; scope SHOULD default to the §4.4 discovery floor (`system/type/*` + `system/handler/*` read; `system/capability:request` invoke). A `default → *` wildcard scope is permitted but corresponds to `debug_open_grants`; deprecated in v7.74, removed in v7.75.
+- **`default` entry**: grantee = any other authenticated identity not explicitly named; scope SHOULD default to the §4.4 discovery floor (`system/type/*` + `system/handler/*` read; `system/capability:request` invoke). A `default → *` wildcard scope is permitted but corresponds to `debug_open_grants`, and is a deliberately wide policy. **It is conformant (0.8.3.31):** the floor requirement (§9.1, §6.9a) is that the authority is derived from a declared policy entry, not that the entry is narrow. A peer that reaches the same authority by hardcoded fork logic rather than by policy lookup is non-conformant however narrow its result.
 
 Additional entries MAY name specific operator / admin / reader identities with declared scope.
 
@@ -4980,7 +5097,7 @@ The principal-level `self`-owner seed entry introduced by §6.9a is a **NEW writ
 
 Implementations that wish to consolidate the two (replace per-handler self-grants with attenuated views of the principal-level `self`-owner cap) MAY do so as an internal refactor; the conformance contract is presence of the principal-level entry at L0.
 
-**`debug_open_grants` retirement.** `debug_open_grants` / `--debug-grants` is the degenerate seed policy `default → *`. Deprecated in v7.74; removed in v7.75. SDK builders ship `with_seed_policy(...)` and `with_owner_identity(...)` as the migration affordance for embedder trust-bootstrap cases (e.g., Tauri backend / WASM frontend).
+**`debug_open_grants` and the declared wide policy (0.8.3.31).** `--debug-grants` / `--debug-open-grants` is conventionally the flag by which a host installs the degenerate seed policy `default → *`. **The flag is not the subject of a conformance rule; the derivation is.** Where it installs a declared policy entry and the peer's authority is derived from that entry by §6.9a.2's lookup, the peer is conformant and its posture is wide. Where it selects hardcoded `initialGrants()` / `openGrants()` branch logic that bypasses the lookup, the peer is non-conformant (§9.1). SDK builders ship `with_seed_policy(...)` and `with_owner_identity(...)` for embedder trust-bootstrap cases; these are the affordance for *expressing* a policy, not a migration away from a deprecated one.
 
 ### 6.10 Emit Pathway
 
@@ -5137,9 +5254,16 @@ Signatures are computed over the full `system/hash` bytes (format code + digest)
 
 **A peer's identity key signs only (a) the content hash of an ECF entity it has decoded and decided to sign, and (b) the domain-tagged inputs a specification names, each beginning with an ASCII tag `[MUST]` (0.8.3.26).** It never signs a bare hash a caller supplies. Domain separation between entities is by type, which is inside the hashed bytes; format codes `0x20`–`0x7E` are reserved and never allocated (§1.2), so a tagged input is never a content hash. Every operation a peer declares that signs caller-supplied material refuses a bare hash.
 
-**This section is the single normative home for the signature message `[MUST]` (0.8.2.26).** `ENTITY-NATIVE-TYPE-SYSTEM.md` §10.2, §4.6's authenticate pseudocode, §3.5's invariant-pointer path width, and `ENTITY-CBOR-ENCODING.md` Appendix E's `signature` category all restate or compose this rule, and each names this section as its authority; **none of them may state it differently.** The message is the target entity's `content_hash` **in full** — never the bare digest, and never the entity's canonical-ECF bytes. Two consequences follow, and they are why the full form is the one that binds: a verifier reaching a signature through the §3.5 invariant pointer `{signer}/system/signature/{target_hex}` holds the hash and **may hold no copy of the signed entity at all**, so a message defined over the entity's bytes is unverifiable for exactly the forwarding case §3.5 exists to serve; and the leading format code is the **domain separator**, without which one signature validates for one entity under every hash format §1.2 allocates. *(0.8.2.26 — the corpus carried three readings of this rule simultaneously across five homes: this section, §4.6 and §3.5 said the full hash; `ENTITY-NATIVE-TYPE-SYSTEM` §10.2 said the bare digest while citing this section as its authority; and `ENTITY-CBOR-ENCODING` Appendix E's normative fixture signed the ECF bytes. The fixture was the only executable home, so it was the only reading anybody could measure, and executing it is what surfaced the split — reproduced by two independent codecs. Eight of eight live peers implement this section.)*
+**This section is the single normative home for the signature message `[MUST]` (0.8.2.26).** `ENTITY-NATIVE-TYPE-SYSTEM.md` §10.2, §4.6's authenticate pseudocode, §3.5's invariant-pointer path width, and `ENTITY-CBOR-ENCODING.md` Appendix E's `signature` category all restate or compose this rule, and each names this section as its authority; **none of them may state it differently.** The message is the target entity's `content_hash` **in full** — never the bare digest, and never the entity's canonical-ECF bytes. Two consequences follow, and they are why the full form is the one that binds: a verifier reaching a signature through the §3.5 invariant pointer `/{signer}/system/signature/{target_hex}` holds the hash and **may hold no copy of the signed entity at all**, so a message defined over the entity's bytes is unverifiable for exactly the forwarding case §3.5 exists to serve; and the leading format code is the **domain separator**, without which one signature validates for one entity under every hash format §1.2 allocates. *(0.8.2.26 — the corpus carried three readings of this rule simultaneously across five homes: this section, §4.6 and §3.5 said the full hash; `ENTITY-NATIVE-TYPE-SYSTEM` §10.2 said the bare digest while citing this section as its authority; and `ENTITY-CBOR-ENCODING` Appendix E's normative fixture signed the ECF bytes. The fixture was the only executable home, so it was the only reading anybody could measure, and executing it is what surfaced the split — reproduced by two independent codecs. Eight of eight live peers implement this section.)*
 
-Ed25519 is the production signing algorithm. As of v7.67 the §1.5 `key_type` seed table also **validates** Ed448 (`0x02`, cross-impl byte-equal) and allocates ML-DSA-65 (`0x03`) plus a reserved candidate set; the §1.2 `content_hash_format` seed table validates SHA-384 (`0x01`) alongside production SHA-256 (`0x00`). Algorithm selection is not negotiated metadata — a signature's verifier is dispatched from the signer's `key_type` (§1.5), and a `content_hash`'s digest function from its leading format code (§1.2). Which algorithms a conformant implementation MUST support is specified in §9.1.
+Ed25519 is the production signing algorithm. As of v7.67 the §1.5 `key_type` seed table also **validates** Ed448 (`0x02`, cross-impl byte-equal) and allocates ML-DSA-65 (`0x03`) plus a reserved candidate set; the §1.2 `content_hash_format` seed table validates SHA-384 (`0x01`) alongside production SHA-256 (`0x00`). Algorithm selection is not negotiated metadata — a signature's verifier is dispatched from the signer's `key_type` (§1.5), and a `content_hash`'s digest function from its leading format code (§1.2). Which algorithms every peer supports is the floor (§1.2a); which `key_type`s a peer may verify is the last item below.
+
+**Verification `[MUST]` (0.8.3.31).**
+
+- **Strict verification.** Ed25519 verification is RFC 8032 §5.1.7 with exactly these refusals, at every verification of a signature this protocol defines: `S ≥ L`; an encoding of the public key `A` or of `R` that is not canonical (its `y` is not below `p`, or `x = 0` with the sign bit set) or that decodes to no point on the curve; `A` or `R` of small order (`[8]P` is the identity); and a signature for which the cofactorless equation `[S]B = R + [k]A` does not hold. **Two peers must agree on whether the same bytes verify, so the set is exact:** a verifier that refuses more or fewer is non-conformant. A lenient verifier accepts `S + L`, which anyone can compute from public bytes; two libraries that differ on small-order or mixed-order points split on bytes a third party can write. **A mixed-order point is not refused for its order:** the cofactorless equation decides. A mixed-order `A` whose signature satisfies it verifies, and a verifier that also tests prime-order subgroup membership refuses more than this set. Only the holder of `A`'s key can make such a signature. **Ed448** (§1.5) is pure Ed448 with an empty context (RFC 8032 §5.2, not Ed448ph), verified per RFC 8032 §5.2.7 with the same four refusals, each stated for Ed448: `S ≥ L`; an encoding of `A` or of `R` that is not canonical (its last octet has any of its low seven bits set, its `y` is not below `p`, or `x = 0` with the sign bit set) or that decodes to no point on the curve; `A` or `R` of small order, which for Ed448's cofactor of 4 is `[4]P` the identity, the four points `(0, 1)`, `(0, −1)`, `(1, 0)`, `(−1, 0)`; and a signature for which the cofactorless equation `[S]B = R + [k]A` does not hold. **The mixed-order rule above holds for Ed448 unchanged:** an `A` with a torsion component that is not small-order is not refused for its order, and a verifier that tests prime-order subgroup membership refuses more than this set. **`S = 0` is not a refusal of its own:** the set refuses it where `A` or `R` is small-order, and elsewhere the equation decides. The set is exact for Ed448 as for Ed25519. **Scope:** a signature internal to a transport's own handshake (TLS 1.3's `CertificateVerify`, inside a channel binding) is the transport's and is verified by its library; this rule governs every signature a `system/signature`, a request, a response or a capability carries.
+- **Deterministic signing.** A peer signs Ed25519 per RFC 8032 §5.1.6. A verifier holding one signature cannot tell whether the signer complied. Two different signatures by one signer over one target that both verify show that it did not, because only the keyholder can make either. Such a signature is valid and is the signer's own, and nothing in this protocol treats it differently. **No conformance row:** the MUST is not observable on the wire. It keeps honest peers' copies equal.
+- **Located by signer and target.** A signature is located by its signer and target (the invariant pointer, or its `target` and `signer` fields in `included`, §3.5), never by its own `content_hash`.
+- **A key type is verifiable only once its verification is exact.** A peer verifies a `key_type` only when this specification states its exact verification, as the first item does for Ed25519 and Ed448. It does not advertise any other in `key_types` (§4.5), and refuses one wherever it must verify with `400 unsupported_key_type` (§1.5). An allocated `key_type` whose verification is not yet stated (ML-DSA-65) can address and be addressed (§1.4), and nothing verifies a signature under it. Two conforming ML-DSA libraries may differ in pure or pre-hash mode and in the context string, so admitting one before that is stated would let two peers split on the same bytes.
 
 **One encoding `[MUST]` (0.8.3.26).** An encoder emits the minimal encoding of a varint and a decoder refuses any other. A varint of more than one byte whose final byte is `0x00`, or of more than nine bytes, is malformed: at a `peer_id` field or as a `content_hash`, **400 `invalid_request`**; in a scope, an unreadable value.
 
@@ -5185,7 +5309,7 @@ peer_id_of(peer):
   return derive_peer_id(peer.data.public_key, code)
 ```
 
-**A `system/peer`'s `peer_id` is derived, never read `[MUST]` (0.8.3.1).** Every algorithm that needs the identity of a resolved `system/peer` — §5.5's root checks, §6.5's signature binding — calls `peer_id_of`. `key_type_code` is §1.5's mapping from the `system/peer.data.key_type` string to its code; an unallocated string maps to null, and each call site treats a null `peer_id` as it treats an unresolvable entity (a root check denies; ingestion does not bind). An implementation MUST derive with the same `key_type` table it verifies signatures with: a recovery narrower than that table does not fail — it binds a signature at a different path, and the later lookup misses.
+**A `system/peer`'s `peer_id` is derived, never read `[MUST]` (0.8.3.1).** Every algorithm that needs the identity of a resolved `system/peer` — §5.5's root checks, §6.5's signature storage — calls `peer_id_of`. `key_type_code` is §1.5's mapping from the `system/peer.data.key_type` string to its code; an unallocated string maps to null, and each call site treats a null `peer_id` as it treats an unresolvable entity (a root check denies; ingestion does not bind). An implementation MUST derive with the same `key_type` table it verifies signatures with: a recovery narrower than that table does not fail — it binds a signature at a different path, and the later lookup misses.
 
 For Ed25519 (`key_type=0x01`, `hash_type=0x00` identity-multihash), `data` is byte-for-byte `bytes([0x01, 0x00]) || public_key` — the digest IS the raw public_key (v7.64; see §1.5). For algorithms with SHA-256-form canonical (Ed448, ML-DSA-65, etc.), `digest = SHA-256(canonical_pubkey_encoding)` per the §1.5 table.
 
@@ -5296,6 +5420,8 @@ Quick reference for the active tier; the full allocation seed table is authorita
 
 ## 9. Conformance
 
+**Three kinds of requirement (0.8.3.31).** A requirement in this document is one of three kinds. **Correctness:** a peer that breaks it gives wrong answers, or fails with a peer that made every choice it made. **Security:** a peer that breaks it lets a party it did not authorize act on it. **Reach:** a peer that breaks it still works with the peers that share its choices, and cannot reach the rest. A **conformant** peer meets every correctness and security requirement. A **floor-conformant** peer also meets every reach requirement, and is marked here `[MUST · reach]`. Two floor-conformant peers can always talk.
+
 **Substrate principle (v7.74, normative-adjacent).** A conformant core peer is an **extensible substrate**: it provides the hooks (register, dispatch, emit, capability, connect — see §6.13) and does not constrain what a builder layers on top. A community can install custom handlers, build cross-peer messaging, ship their own subscription / history / revision / compute / query semantics — all without installing any architecture-supplied extension and without adopting SYSTEM-COMPOSITION's multi-extension cascade choreography. Architecture-supplied extensions (EXTENSION-SUBSCRIPTION, EXTENSION-HISTORY, EXTENSION-COMPUTE, EXTENSION-REVISION, EXTENSION-QUERY, etc.) and SYSTEM-COMPOSITION (the cross-extension emergent-properties guide) are *one set of choices*; nothing at the core layer privileges them over a community's alternative composition.
 
 Core protocol is the substrate, not the system. The conformance discussion that follows (§9.0–§9.5) specifies the substrate; it deliberately does not specify what an extension-set or composition must do for a peer to be "useful." The hook-presence MUSTs in §9.1 (and §6.13's behavioral-presence pins) draw the line: **core = the live hooks; everything above = optional and replaceable.**
@@ -5342,7 +5468,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - Two wire message types: EXECUTE and EXECUTE_RESPONSE (§3.2, §3.3)
 - Response correlation (§3.2, §3.3, §6.11 (b); 0.8.3.27) — a caller routes a response by `request_id` and accepts it only by `request`; **no response is matched by `request_id` alone**. A check set drives two authors on one session using the same `request_id` → each response reaches its own request, by `request`. **§3.3 is the normative home and this row is a restatement.**
 - Envelope structure with per-entity hash validation and a **closed wire wrapper** (§3.1; 0.8.3.27). A check set drives an honest request R and copies of it with ① an extra key in the envelope map, ② an extra key in the root's entity map, ③ an extra key in one `included` entity's map → each copy gets a signed `400 invalid_request` with **no `request`**, which ends nothing, and R's own answer is the one accepted; ④ R's root alone with `included: {}` → the same refusal, no `request`; a response with an extra key in its wrapper → the caller discards it and writes nothing; and an EXECUTE with no `included` entries from the peer under test is written `{root}`. **§3.1 is the normative home and this row is a restatement.**
-- The channel and the session layer (§4.0, §4.0a; 0.8.3.27) — every connection over a registered channel binding named by its address, never negotiated and never a fallback; **the `ecs` binding (`ENTITY-CHANNEL-ECS.md`), which every peer implements**, at least one published address naming it; the transport messages and the two-direction close, with what a `CLOSE` proves on each kind of binding. **§4.0 and §4.0a are the normative homes and this row is a restatement.**
+- The channel and the session layer (§4.0, §4.0a; 0.8.3.27) — every connection over a registered channel binding named by its address, never negotiated and never a fallback; **the `ecs` binding (`ENTITY-CHANNEL-ECS.md`), which every peer implements** `[MUST · reach]`, at least one published address naming it; the transport messages and the two-direction close, with what a `CLOSE` proves on each kind of binding. **§4.0 and §4.0a are the normative homes and this row is a restatement.**
 - Connection handler with `authenticate` and `renew` operations, the responder's first frame, and mutual authentication by session proof — exactly one per frame, naming its binding (`channel`) and covering its declarations (`declarations`), on every binding (§4.1, §4.6, §4.7; 0.8.3.27)
 - What a session carries (§4.2a; 0.8.3.27) — an EXECUTE whose `author` is not the session's peer is verified on its own signature, `audience`, `expires_at` and capability chain, whoever sent it. A check set drives: a request authored by a third party, sent on a session, with a valid signature, `audience` and `expires_at` → it executes, and its response carries `request` and a responder signature; the same with no `expires_at` → `400 invalid_request`; past its `expires_at` → `403 request_expired`; with `audience` naming another peer → `400 invalid_request` at the address gate; a request on its author's own session over a secure binding with no `expires_at` → it executes; **over a binding that is not secure, the same request with no `expires_at`** → `400 invalid_request`, and with `expires_at`, presenting the session's own grant → it runs; a carried request whose session peer holds a grant covering it, and whose own `capability` does not → refused, the carrier's authority never lent; and **a replayed carried request without `once`, within its `expires_at`, executes again** — the check asserts §1.12's *Not provided* row, so that no peer claims more than the core provides. **§4.2a is the normative home and this row is a restatement.**
 - A resend is a new request (§4.2a; 0.8.3.27) — a caller that receives a signed `503 session_closing` resends under a new `request_id`; a kept copy of the first `503`, written onto the resend's session, is discarded, because its `request` names nothing outstanding. **§4.2a is the normative home and this row is a restatement.**
@@ -5353,7 +5479,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - `audience` on every EXECUTE that carries `author`, refused `400 invalid_request` at the address gate when it is absent or not the local peer (§3.2, §6.5)
 - Pre-authorization rules (§4.2)
 - Peer ID derivation (§7.4; canonical `hash_type`/digest form per the §1.5 table — §7.4 defers to §1.5, cite §1.5 for the form)
-- Ed25519 signatures (§7.3)
+- Ed25519 signatures (§7.3) — verified with exactly §7.3's strict refusal set, as is Ed448 where a peer verifies it; a `key_type` is verified only once §7.3 states its exact verification (0.8.3.31). Every peer verifies Ed25519 `[MUST · reach]` (§1.2a). **§7.3 is the normative home for verification and §1.2a for the floor; this row is a restatement of both.**
 - `system/hash` as flat byte string (§1.2)
 - Hash comparison by byte equality (§5.3)
 - Signature target-matching verification (§5.2)
@@ -5365,6 +5491,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - **The subject a handler acts on is drawn from `effective_targets` (§5.2), never `resource.targets[0]`** — `subject ⊆ effective_targets`, and for a resource-requiring operation `effective[0]` with §3.3's cardinality rule selecting `path_required` / `ambiguous_resource` / `malformed_resource`. Implementing the cardinality check alone leaves the bypass open (0.8.2.20) **§5.2 is the normative home for the derivation and §3.3's 400 row for the cardinality selection; this row is a restatement of both (0.8.2.32).**
 - **`canonicalize` is total and every consumer of `NEVER_MATCH` is ruled (§5.4)** — `matches_pattern` returns false on either operand; `validate_absolute_path` errors; such a path is never stored or resolved. **Every `validate_absolute_path` call site consumes its verdict and fails closed** (0.8.2.20) **§5.4 is the normative home and this row is a restatement (0.8.2.32).**
 - **An unmatchable pattern in an `exclude` array excludes EVERYTHING, and a capability carrying one is INVALID (0.8.2.21; the bound added 0.8.2.31).** **§5.4 is the normative home and this row is a restatement**; where they differ, §5.4 governs. The sentinel is fail-closed in an `include` and fail-**open** in an `exclude`; both the refusal at authoring and the deny at evaluation are required, because a single layer author input can make vacuous is not a gate. ⛔ **And the deny is ORDERED (0.8.2.22): in `check_resource_scope`, in BOTH target arms, the unmatchable-exclude arm MUST be evaluated BEFORE the arm's own overlap or match test.** *(0.8.2.31 — this row carried the rule and not its bound, which is the half a peer did not already have: the pattern arm's coverage test is correct in isolation and was **unreachable**, because `patterns_overlap` `continue`s on a sentinel and skips it. A row that states a rule whose reachable form is a later revision's ordering states the part that was never the defect.)*
+- **A path is absolute iff it begins with `/` (§1.4 *Peer-relative paths*, 0.8.3.32; rowed 0.8.3.33).** A path with no leading `/` is peer-relative **whatever its first segment**: `{X}/a` is `/{local_peer_id}/{X}/a` even when `X` is a peer_id, and no segment is decoded to decide. **§1.4 is the normative home and §5.4 `canonicalize` its procedure; this row is a restatement.**
 - **Path validation is a property of the BOUNDARY, not of the channel (§5.4 — 0.8.2.21).** Every path reaching the index, store or tree is validated there, whatever carried it — resource target, URI, **`params`**, array entry, or handler-constructed. **A boundary MUST NOT assert on a malformed path**: reads absent, writes error, `400 invalid_path` **§5.4's subsection of this name is the normative home and this row is a restatement (0.8.2.32).**
 - **The handler-level check's authority is selected by WHETHER THE ACCESS SERVES A LIVE CALLER'S REQUEST (0.8.2.22; this row corrected 0.8.2.31).** **§6.8 is the normative home and this row is a restatement, not a second statement of the rule**; where they differ, §6.8 governs. In service of the caller's request — a path the caller **named**, *or one the handler **derived** within that request* (a listing entry, an extract or snapshot binding, a merge expansion, a subscription payload) — → **the principal's capability (the caller's verified capability, or a standing capability a principal armed) AND the handler's serve bound — `max_scope` when declared, else its own grant — and BOTH MUST pass** — `check_caller_path` with `serve_bound` (§6.3), never one `check_path_permission` call (0.8.3.1; ceiling 0.8.3.2). **A handler whose caller-serving reach exceeds its own grant declares `max_scope`.** On the handler's own behalf, serving no caller request (an autonomous write, a continuation's onward leg, the handler's own managed namespace) → **the executing handler's own grant, and only that**. A peer-root dispatch → **no check**. **The propagated `caller_capability` is attribution and is never a dispatch gate.** *(0.8.2.31 — this row read "selected by WHO NAMED THE PATH … handler-derived → the executing handler's own grant … never the authority for a derived path". That is the discriminator §6.8 corrected at 0.8.2.22, which now says "never by who derived the path" and "derivation is not the discriminator" in those words, so the floor row published the superseded rule positively for eight revisions in the list an implementer builds from. A peer built to it flattens the intersection §6.8 requires — making the §6.3 listing filter vacuous and letting a narrow caller merge anywhere the tree handler can reach, which is the hole 0.8.2.22 closed. The fold that closed it enumerated its homes as §6.3's three sites and §6.8's table, under the heading "three homes, one document, two answers"; there were four, and the fourth is this list.)*
 - **`effective_targets` returns the RAW survivors and decides the skip on canonical forms (§5.2 — 0.8.2.21).** A canonical return contradicts §6.13's own derivation and worked example
@@ -5389,12 +5516,16 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - **`system/tree:put` admission** (§6.3, §1.8 item 1) — the submitted `entity` is structurally admitted as a `core/entity` **before** its hash is checked: a non-map, an absent / empty / non-string `type`, an absent `data`, or an absent / mis-sized `content_hash` emits **400 `invalid_request`** — the width checked only against a code the peer runs, a code it does not run being **400 `unsupported_content_hash_format`** at any width (0.8.3.27); a well-formed entity whose carried hash disagrees with `content_hash({type, data})` emits **400 `hash_mismatch`**; the CAS-precondition loss is the distinct **409 `hash_mismatch`** (`EXTENSION-TREE.md` Appendix A). A peer MUST NOT compute a missing `content_hash` on the submitter's behalf — that is the SDK's construction step (`SDK-OPERATIONS.md` §3.2), not a peer-side authoring arm. Drivable over the wire; the discriminating input for the ordering carries **both** faults at once (0.8.2.11) **§6.3's `put` admission block is the normative home and this row is a restatement (0.8.2.32).**
 - Validate total hash byte length matches format code (§1.2), checked only against a code the peer runs (§6.3 `put` step 1; 0.8.3.27): a reserved code at a width other than the §1.2 table's (`0x02` carried at the length of a different code) → `400 unsupported_content_hash_format`, and a `content_hash` of the format byte alone → `400 invalid_request`, each with no `request` on a frame; an `included` key under a format the responder does not run → `400 unsupported_content_hash_format`, no `request`
 - Refuse a **Reserved** `content_hash_format` or `key_type` code in an address — a hash, a key, a `peer_id` — with the table's unsupported code, and never emit or advertise one; a reserved identifier in a received hello's offer list does not intersect and is not refused; an *address* is a value the protocol dispatches on or dereferences, so an opaque `system/hash` in application `data` is refused only where something resolves it; a `peer_id` whose `hash_type` is unallocated or unimplemented is **400 `unsupported_key_type`** — at a `peer_id` field (§1.5 *Where this binds*) (0.8.3.16). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.8; 0.8.3.12; 0.8.3.16).**
-- Path validation (§1.4) — no null bytes, no leading slash, no empty segments
+- Path validation (§1.4) — no control characters (U+0000–U+001F, U+007F), no leading slash, no empty segments
 - Dispatch routing (§1.4) — reject an inbound EXECUTE targeting a non-self peer_id with **400 `invalid_request`** (0.8.2.2 names the code; the status was already pinned). The refusal runs at canonicalization, **before** handler resolution and before `check_permission` (§6.5's address gate, ahead of `verify_request`), so it is pre-authorization: it MUST NOT be reported as `404 handler_not_found` (§6.2) or `403 capability_denied`, and MUST NOT be reached by resolving a local handler for the foreign path and letting §5.2 decide. Enumerated in the §5.2a pre-dispatch row; driven by `dispatch_inbound_foreign_namespace_refused` **§1.4's `Inbound dispatch (wire listener)` is the normative home and this row is a restatement (0.8.2.32).**
 - **Unimplemented operation on a registered handler** (§3.3 501 row, §6.2) — dispatching an operation absent from a registered handler's manifest, **or to a handler that resolves with no runnable body (§6.1, 0.8.3.6)**, emits **501 `unsupported_operation`**. The code slot at 501 carries no synonym **of this row**: `unknown_operation`, `not_implemented`, `not_supported` and `not_available` are all non-conformant spellings of it (0.8.2.7). Distinct from 404, where no handler is registered, and from 403, where the caller's authority is the failing input — **and where both are true, 403 wins, because `check_permission` runs first (§6.5, §6.7; 0.8.2.30); likewise a handler whose own grant is missing or invalid answers `403 permission_denied` before this row is reached (§6.5; 0.8.3.13). A check set MUST drive this row with a grant that COVERS the probed operation**, or it measures the ordering instead of the row and scores a conformant peer against a requirement it does not name. **A domain code defined for a different failure that also answers 501 is not a synonym and is not blacklisted (0.8.2.8)** — `unsupported_mode` (`EXTENSION-REGISTRY` §6a.9.2, live registration under a stored but unenforceable `domain-control` policy) is the worked case: the handler is registered and the operation *is* implemented, so it is not this row at all. The test is the failure named, never the status shared **§3.3's 501 row is the normative home and this row is a restatement; §6.2's statement is itself a restatement of §3.3 and says so (0.8.2.32).**
 - **No handler at the dispatch path** (§3.3 404 row, §6.2) — dispatching to a path with no registered handler, **on a path targeting the local peer**, emits **404 `handler_not_found`** (0.8.2.7). A 404 raised inside a registered handler for an absent entity, binding or hash is a domain outcome and is not this row; a path targeting a foreign namespace is refused earlier with **400 `invalid_request`** (§5.2a) **§6.2 is the normative home and this row is a restatement; §3.3's 404 row is itself a restatement of §6.2 and says so — the two codes point OPPOSITE ways between these sections (0.8.2.32).**
 - Pre-establishment admission (§4.2) — before establishment the responder accepts only `authenticate` and what is pipelined behind it; anything else ends the session with no frame; EXECUTEs behind a refused `authenticate` are never admitted. **§4.2 is the normative home and this row is a restatement.**
 - Protocol negotiation (§4.5) — a declaration whose non-empty `protocols` set does not intersect the responder's emits **400 `incompatible_protocol`**; `protocols` **absent or empty** emits **400 `invalid_request`**. The identifiers intersected are §8.4's. **§4.5 is the normative home for the negotiation and §4.7 for the codes; this row is a restatement of both.**
+- **`hash_formats` negotiation (§4.5; 0.8.3.31)** — an empty `hash_formats` intersection MUST be rejected with **`400 incompatible_hash_format`**. Binds every peer, single-format included: the rejection is required, the multi-format *support* is not. **§4.5 is the normative home and this row is a restatement.**
+- **`key_types` mutual verifiability (§4.5; 0.8.3.31)** — the responder MUST reject with **`400 unsupported_key_type`** when its own identity `key_type` is absent from the initiator's advertised `key_types` set. The responder-side gate is the MUST; the symmetric earliest-reject guarantee rests on the §4.5 SHOULD to advertise the full accept-set and is not part of this row. **§4.5 is the normative home and this row is a restatement.**
+- **Authoring under the active `content_hash_format` (§4.5a items 1, 2; 0.8.3.31)** — wire/identity-surface entities (envelope framing, capabilities minted for the connection, signatures) MUST be content-hashed under the connection's active format, and MUST NOT be authored outside it. Content entities travel self-describing under their home format and are excluded (§4.5a item 2). **§4.5a is the normative home and this row is a restatement.**
+- **Received-identity references are not re-derived (§4.5a item 4; 0.8.3.31)** — a peer MUST NOT re-derive a received identity's `content_hash` under a different format to construct a reference to that identity. One derivation function, not two (§1.8, §5.2, §5.3). **§4.5a is the normative home and this row is a restatement.**
 - Connect operation validity (§4.7) — a second `authenticate` on an established session emits **409 `connection_already_established`**; a well-formed operation the responder does not implement emits **501 `unsupported_operation`** on an established session, and before establishment ends the session with no frame (0.8.3.27). **§4.7 is the normative home and this row is a restatement.**
 - Connect refusal order (§4.7) — an input failing more than one row is refused by the first in pre-admission · member types (step 1a, 0.8.3.29) · operation · session state · structure, which refuses `author`, `capability`, `audience`, `expires_at` and `once: true` on a connect EXECUTE (0.8.3.29) · `protocols` · `hash_formats` · key types, then §4.6's steps 1–3 in order; an operation refused by state has the fields of its parameters not evaluated; the responder's first frame and `authenticate` are authored under ECFv1-SHA-256 (`0x00`). **§4.7 is the normative home and this row is a restatement.**
 - `authenticate` step order (§4.6) — for an input failing more than one numbered step, the emitted code is the **lowest-numbered** failing step's. **§4.6 is the normative home and this row is a restatement.**
@@ -5407,8 +5538,9 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - Revocation at every link (§5.1, 0.8.3.26) — `is_revoked` walks every link and reads only markers; a renewal never implies revocation; `revoke` writes the marker, its resource is the marker path, and a refusal is `403 capability_denied`. **§5.1 is the normative home and this row is a restatement.**
 - One validity predicate (§5.5, 0.8.3.26) — `start − S ≤ now < end + S` with `start < end`; `403 capability_not_yet_valid` / `403 capability_expired`; §5.7's delegate-lifetime rule. **§5.5 is the normative home and this row is a restatement.**
 - Restrictions fail closed (§2.10, §5.6, §5.7, 0.8.3.26) — an unknown `delegation_caveats` key denies the link; an undeclared `constraints` key makes that grant entry unreadable for the target handler.
-- Mints at a caller's request (§6.2, 0.8.3.26) — `register`, `configure` and every extension mint bounded by the caller's presented capability in scope, time and revocation, the last recorded as `minted_under`; a presented capability any link of which carries `minted_under` → **403 `capability_denied`** (§5.2 step 3, 0.8.3.27); no default grant for any handler, and none at all for a compiled handler the peer installs itself with an empty grant scope (0.8.3.27). **§6.2 is the normative home and this row is a restatement.**
-- Carrying persists nothing (§6.5, 0.8.3.26) — a signature binds only after it verifies and only as part of an operation's effect; a resolution that fails in the request's view refuses. **§6.5 is the normative home and this row is a restatement.**
+- Mints at a caller's request (§6.2, 0.8.3.26) — `request`, `register`, `configure` and every extension mint bounded by the caller's presented capability in scope, time and revocation, the last recorded as `minted_under`; **scope reads each side in its own frame** — what is minted in the minting peer's frame, the presented capability's resources in its granter's, handlers and the `peers` default locally on both sides (§5.5a surface 4, 0.8.3.32; this row corrected 0.8.3.33). A peer reading both sides locally, or both in the caller's frame, admits a mint wider than anything in the caller's chain; a presented capability any link of which carries `minted_under` → **403 `capability_denied`** (§5.2 step 3, 0.8.3.27); no default grant for any handler, and none at all for a compiled handler the peer installs itself with an empty grant scope (0.8.3.27). **§6.2 is the normative home and this row is a restatement.**
+- **`keep` answers *held* only at a path the caller may read (§6.2 *the signature handler*, 0.8.3.32; rowed 0.8.3.33).** For a remote caller the dispatcher's scope check runs first; the effective targets of `resource` are exactly one concrete path P; `signature.signer` is the request's `author` and P is not under a `system/signature/` path, else **400 `invalid_params`**; a `system/tree:get` of P by this caller would pass `check_caller_path` (§6.3), else **403 `capability_denied`**; the entity bound at P is the one `target` names, else **404 `target_not_held`**. A signature pointer is never a held location for a remote caller. **§6.2 is the normative home and this row is a restatement.**
+- Carrying persists nothing (§6.5, 0.8.3.26) — being carried in `included` stores nothing, and a signature persists only as the effect of a party that needs it later (0.8.3.31); a resolution that fails in the request's view refuses. What a signature means is decided by verifying it, never by where it is stored, and nothing is permanent at an invariant pointer (§3.5, 0.8.3.31). **§6.5 is the normative home for carriage and §3.5 for the pointer; this row is a restatement of both.**
 - An identity key signs only what its holder decided (§7.3, 0.8.3.26), and one encoding per varint (§7.3).
 - Root capability trust (§5.5) — root capability granter must be local peer (or, for a multi-sig root, local peer in `signers` AND signed — §5.5 M6)
 - Multi-signature granter verification (§3.6, §5.5) — when a cap's `granter` is a `system/capability/multi-granter`: enforce M3 validity (root-only, N≥2, no dup signers, K∈[2,N]) before signature; verify K-of-N signatures from the `signers` set; normalize M3 violations to `403 capability_denied`. Single-sig caps verify identically.
@@ -5417,7 +5549,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - **Behavioral presence of `register` / `unregister` on the handlers handler** (§6.2 five-write contract, §6.13(a)) — a `501 unsupported_operation` response on these operations from a peer claiming `--profile core` is non-conformant; the five normative writes (manifest, types, grant, grant-signature at `system/signature/{grant_hash}`, interface) MUST execute for a `register` at a caller's request (v7.74 §6.13(a)); a compiled handler the peer installs itself with an empty grant scope receives no grant (§6.2, 0.8.3.27); `unregister` unbinds the manifest, the interface and the grant and removes no signature (§6.2, 0.8.3.26). **§6.13(a) is the normative home and this row is a restatement; the five writes are §6.2's (0.8.2.32).**
 - **Handler-reachable outbound dispatch closure** (§6.13(b)) — the runtime exposes to handlers a path to initiate cross-peer EXECUTE dispatch routed through the §6.11 transport reentry contract; the mechanism is impl-private. A peer that stubs the outbound seam ("we don't ship handlers that originate") is non-conformant (v7.74 §6.13(b)). **§6.13(b) is the normative home and this row is a restatement (0.8.2.32).**
 - **Emit pathway live with normative event shape** (§6.10, §6.13(c)) — tree writes produce tree-change events with the field inventory `{event_type, path, new_hash, previous_hash, context}` and the `event_type` derivation pinned in §6.10; bind-to-`system/deletion-marker` fires `"modified"`, NOT `"deleted"` (v7.74 §6.13(c) / B2 ruling). **§6.10 is the normative home for the event shape and §6.13(c) for the presence obligation; this row is a restatement of both (0.8.2.32).**
-- **Peer-owner capability at L0** (§6.9a) — at peer-init, the peer materializes operable owner authority over `/{peer_id}/*` as a root capability (artifact shape per §6.9a.0 — detached-signature or tree-as-trust-root; BOTH floor-conformant), stored at `system/capability/policy/{self_identity_hash_hex}` (hex form per v7.64 §2.1). A peer that ships without this entry (relying on `debug_open_grants` or equivalent hardcoded fork) is non-conformant. **Conformance scope is peer-as-shipped** (§6.9a.3); SDK binding-layer materialization counts (v7.74 Phase 2 §6.9a). **§6.9a is the normative home and this row is a restatement (0.8.2.32).**
+- **Peer-owner capability at L0** (§6.9a) — at peer-init, the peer materializes operable owner authority over `/{peer_id}/*` as a root capability (artifact shape per §6.9a.0 — detached-signature or tree-as-trust-root; BOTH floor-conformant), stored at `system/capability/policy/{self_identity_hash_hex}` (hex form per v7.64 §2.1). A peer that ships without this entry (relying instead on hardcoded `initialGrants()` / `openGrants()` fork logic) is non-conformant; a declared `default → *` entry is a wide policy and does not take the place of this one (0.8.3.31). **Conformance scope is peer-as-shipped** (§6.9a.3); SDK binding-layer materialization counts (v7.74 Phase 2 §6.9a). **§6.9a is the normative home and this row is a restatement (0.8.2.32).**
 - **Policy-derived authenticate grant** (§6.9a / §6.9a.2) — the §4.6 authenticate response carries an `included` map containing the grant derived from the seed-policy lookup for the authenticated identity (UNION'd with the §4.4 discovery floor per v7.62 §8), per the v7.64 dual-form discipline (hex → Base58 → default resolution); hardcoded `initialGrants()` / `openGrants()` fork logic is non-conformant (v7.74 Phase 2 §6.9a). **§6.9a.2 is the normative home and this row is a restatement (0.8.2.32).**
 - **Store-safety under concurrent dispatch** (§4.8) — the content store and tree index MUST be safe under concurrent access from per-request dispatch; an unsynchronized store that data-races under concurrent dispatch is non-conformant (a data race is a crash). Mechanism impl-defined; single-threaded/cooperative-async runtimes satisfy it trivially (v7.75 §4.8). **§4.8 is the normative home and this row is a restatement (0.8.2.32).**
 - **Resilience floor under sustained load** (§4.9) — under sustained concurrent load and connection churn a peer MUST stay responsive (no deadlock/livelock), bound its resource use (no per-request/per-connection leak), **deliver-or-signal (never silently drop an admitted request)**, not crash, and recover when load subsides. Outcome contract (mechanism unconstrained), gated by GUIDE-CONFORMANCE §7b T2.1/T2.2 via the `concurrency` category (v7.75 §4.9). **§4.9 is the normative home and this row is a restatement (0.8.2.32).**
@@ -5429,6 +5561,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - Revocation checking in `verify_request` is a MUST (§5.1, §5.2 step 4); this SHOULD list carries no opt-out (0.8.3.26).
 - `check_grant_covers` helper (§5.2) — implementations SHOULD expose this alongside `check_permission` and `check_path_permission` so extensions have a canonical grant-probe primitive for pre-flight checks.
 - `budget_consumed` field on EXECUTE_RESPONSE (§3.3) — implementations in trusted peer groups SHOULD include this metadata for cross-peer budget coordination. Implementations outside trusted groups MAY omit it.
+- **Connection / handshake admission (§4.10(c); 0.8.3.31)** — a peer SHOULD bound concurrent connections and refuse over-bound connections cleanly (`503 too_many_connections` or a connection close). A peer MAY rely on an external admission layer rather than self-limiting; the `resource_bounds` gate scores this as a non-failing WARN. **§4.10(c) is the normative home and this row is a restatement.**
 - Type system Level 1
 - Bounds defaults when EXECUTE arrives without bounds
 - Tree listing pagination
@@ -5439,7 +5572,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 
 - Type system Level 2 (validation)
 - Additional hash formats beyond SHA-256 — the **Validated** and **Allocated** rows of §1.2 (never a Reserved one). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.9).**
-- Additional key types beyond Ed25519 — the **Validated** and **Allocated** rows of §1.5 (never a Reserved one). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.9).**
+- Additional key types beyond Ed25519 — the **Validated** and **Allocated** rows of §1.5 (never a Reserved one), verified only once §7.3 states the key type's exact verification (0.8.3.31). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.9).**
 - Capability resource_limits enforcement
 - The `tls13` channel binding (`ENTITY-CHANNEL-TLS13.md`) and the `plain` channel binding (`ENTITY-CHANNEL-PLAIN.md`) — a peer that implements either implements its document whole (§4.0a)
 - Visited list strict policy (cycle detection)
@@ -5551,11 +5684,11 @@ A peer claiming **`--profile core`** MUST pass the following tree-operations vec
 | Vector | Asserts | Reference |
 |---|---|---|
 | `CORE-TREE-PUT-1` | `system/tree:put` on a fresh path returns 200; subsequent `system/tree:get` returns the put entity (byte-identical). | §6.3 |
-| `CORE-TREE-PUT-CAS-1` | `system/tree:put` with `expected_hash = zero` (the §3.9 zero-hash CAS-create marker, v7.50): on a bound path → 409 `hash_mismatch`; on an unbound path → 200 (CAS-create). | §3.9, v7.50 |
+| `CORE-TREE-PUT-CAS-1` | A `system/tree:put` write with `expected_hash = zero` (the §3.9 zero-hash CAS-create marker, v7.50): on a bound path → 409 `hash_mismatch`; on an unbound path → 200 (CAS-create). | §3.9, v7.50 |
 | `CORE-TREE-PUT-CAS-2` | `system/tree:put` with non-zero `expected_hash` matching the current binding → 200; non-matching → 409 `hash_mismatch`. | §3.9 |
 | `CORE-TREE-DELETE-1` | `system/tree:put` of `system/deletion-marker` at a bound path → 200; subsequent `get` returns the marker (not the prior entity); listing omits the path under the §6.3 filter convention. | §1.2a, ENTITY-NATIVE-TYPE-SYSTEM.md §4.9 |
 | `CORE-TREE-LISTING-1` | `system/tree:get` on a prefix path returns a `system/tree/listing` entity whose `entries` enumerate exactly the bound paths under the prefix the caller's capability covers; listing entries for paths the cap does not cover are omitted (§6.3). | §6.3, §9.1 |
-| `CORE-TREE-PATH-FLEX-1` | Path validation per §1.4: reject null byte (400); reject leading slash in caller-supplied paths (400); reject `./` and `../` (400 `invalid_path` **at §6.5 admission** — 0.8.2.20 moved the diagnostic there; `canonicalize` is total and yields `NEVER_MATCH`; one answer, 0.8.3.29); accept multi-segment paths and Unicode segments; the existing `path_reject_empty_segment` pin is part of this vector. | §1.4, §5.4 |
+| `CORE-TREE-PATH-FLEX-1` | Path validation per §1.4: reject a control character — null byte, `a\x01b`, `a\x7fb` — at admission and at a tree write (400 `invalid_path`), and accept `a\u0085b` and `a b` (0.8.3.30); reject leading slash in caller-supplied paths (400); reject `./` and `../` (400 `invalid_path` **at §6.5 admission** — 0.8.2.20 moved the diagnostic there; `canonicalize` is total and yields `NEVER_MATCH`; one answer, 0.8.3.29); accept multi-segment paths and Unicode segments; the existing `path_reject_empty_segment` pin is part of this vector. | §1.4, §5.4 |
 | `CORE-RESOURCE-EFFECTIVE-1` | **The subject is the effective set (§5.2, §3.3 — 0.8.2.20).** Five arms, and the first three are security vectors: **(a)** `targets:[P] exclude:[P]`, `P` outside the caller's grant → **400 `path_required`** *(the `F68` bypass; three artifacts answered `200` with an unauthorized entity)*; **(b)** `targets:[P,Q] exclude:[P]`, `Q` in-grant, `P` not → proceed **on `Q`** — **decided by a witness field, never by the status**, since both answers are `200` and only the returned entity identifies which target was read (`GUIDE-CONFORMANCE` §2.4c); **(c)** the antecedent control: same `P`, **no** `exclude` → **403 `capability_denied`**; **(d)** two targets, no exclusion → **400 `ambiguous_resource`**; **(e)** a single pattern target on a resource-requiring op → **400 `malformed_resource`**. ⚠ **The target peer MUST be running under a grant that does not cover `P`** — every generated peer's default harness launches with an open seed policy, under which nothing is out of grant and this composition has nothing to bypass, so a run in that configuration reports the guard holding for a reason unrelated to the guard. | §3.3, §5.2, §6.3 |
 | `CORE-EXCLUDE-UNMATCHABLE-1` | ⭐ **The sentinel's fail-OPEN direction (§5.2, §5.4 — 0.8.2.21). Wire-observable, and it is a security vector.** Mint a capability with `resources: {include: ["/*/*"], exclude: ["*/secret"]}` and request `/{peer}/secret` → **MUST deny**. A peer on the `0.8.2.20` rule **allows** it, because `*/`-leading canonicalizes to `NEVER_MATCH` and an exclude that matches nothing carves out nothing. **The discriminating control is a well-formed `exclude: ["/*/secret"]` beside it** — without that arm the row cannot tell a working exclusion from a peer that denies everything. Second arm: minting or delegating such a capability **MUST be refused** (`400 invalid_path`). | §5.2, §5.4, §6.2 |
 | `CORE-PARAMS-PATH-TOTAL-1` | ⭐ **A malformed path carried by `params` (§5.4 — 0.8.2.21).** EXECUTE `system/tree:extract` with a **valid** resource target and `paths: ["\x01x"]` → **MUST answer 4xx and MUST NOT crash the connection task.** **It cannot be a false pass:** a peer that pre-validates only the resource target answers `200` or dies; a peer that validates at the boundary answers `400`. The same shape applies to `:merge`'s `target_prefix`. *(A wire-reachable remote DoS of exactly this shape was found and fixed in one implementation; the pre-validator saw `resource.targets` and the handler derived its path from `params`.)* | §5.4, §6.3 |

@@ -9,6 +9,123 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — §9 carries the three rules 0.8.3.32 added (0.8.3.33)
+
+0.8.3.32 changed three normative rules and the §9 floor restated none of them. A seat building a check set from §9 would
+not drive the mint frame, and the one arm that catches a caller-frame reading would go undriven. No rule moves; §9 now
+restates what §1.4 and §6.2 already say, and names them as home.
+
+- **§9 *Mints at a caller's request*** names `request` and reads scope with each side in its own frame (§5.5a surface 4).
+- **§9 *`keep` answers held only at a path the caller may read*** — new row, restating §6.2's remote-caller order.
+- **§9 *A path is absolute iff it begins with `/`*** — new row, restating §1.4.
+
+### Changed — a mint is judged in the frame its grant was written in, `keep` answers only what the caller could read, and a path is absolute iff it begins with `/` (0.8.3.32)
+
+`PROPOSAL-POST-0.8.3.31-A-A-MINT-IS-JUDGED-IN-THE-FRAME-ITS-GRANT-WAS-WRITTEN-IN-AND-KEEP-ANSWERS-ONLY-WHAT-THE-CALLER-COULD-READ`
+and `PROPOSAL-POST-0.8.3.31-B-A-PATH-IS-ABSOLUTE-IFF-IT-BEGINS-WITH-A-SLASH-AND-NO-SEGMENT-IS-DECODED-TO-DECIDE`. With
+`EXTENSION-ROLE` 2.6, `EXTENSION-ATTESTATION` 1.7 and `EXTENSION-QUORUM` 1.4 in `entity-system-architecture`. No type,
+field, code or encoding changes; responses do.
+
+- **§5.5a surface 4, §5.4, §5.2, §5.6, §6.2 — a mint at a caller's request reads each side in the frame of the party that
+  signs it:** what is minted in the minting peer's frame, the presented capability in its granter's (resources only;
+  handlers and the `peers` default stay local; a multi-sig root's frame is the evaluating peer's). Reading both sides
+  locally, or both in the caller's frame, admits a mint wider than anything in the caller's chain. **Peers:** `request`,
+  `configure`, `register` and every extension mint at a caller's request answer `403 scope_exceeds_authority` where they
+  answered 200, and 200 where a local-frame check falsely refused. `check_resource_scope` and `is_attenuated` read grant
+  patterns in their granter's frame before any subset arithmetic; `frame_of` and `granter_peer_id` are defined.
+- **§6.2 — `keep` from a remote caller names one path P the caller may `get`, and answers *held* only there.** The signer
+  is the author, and a signature pointer is never a held location, so a kept signature is never kept again. The peer's
+  own `keep` is unchanged. **Peers:** new `400`/`403` refusals at a remote `keep`; `keep` is not in the §4.4 floor, and a
+  recommended `default` entry does not grant it.
+- **§1.4 — a path is absolute iff it begins with `/`, whatever its first segment.** `{X}/a` is `/{local}/{X}/a` even when
+  `X` is a peer_id; nothing decodes a segment to decide. This is what §5.4 `canonicalize` already did. §3.5's invariant
+  pointer and every peer-first path template now carry their leading `/`. **Peers:** a peer that classified by the first
+  segment checked a permission at one address and wrote at another.
+- **Extensions:** ATTESTATION's chain-walk depth bound and work bound are MUSTs (32 attestations, the start included).
+  QUORUM judges a statement by an own event's set only when it is that event's successor or revocation, and the update
+  walk filters by kind at every link. ROLE's RL2 is a mint at a caller's request, and its refusal is
+  `403 scope_exceeds_authority`.
+
+### Changed — the core stabilizes on one floor, a signature means what its math says, and an address names a peer or is refused (0.8.3.31)
+
+`PROPOSAL-POST-0.8.3.30-B-ONE-FLOOR-PEER-REACHES-EVERY-OTHER-AND-THE-CORE-STABILIZES-ON-IT`,
+`PROPOSAL-POST-0.8.3.30-C-A-SIGNATURE-MEANS-WHAT-ITS-MATH-SAYS-AND-THE-INVARIANT-POINTER-IS-WHERE-YOU-LOOK` and
+`PROPOSAL-POST-0.8.3.30-D-AN-ADDRESS-NAMES-A-PEER-OR-IS-REFUSED-AND-A-REMOVAL-OF-NOTHING-IS-NOT-FOUND`, with the parts
+of `PROPOSAL-THE-NEGOTIATION-FLOOR-CARRIES-ONE-OF-THREE-FIELDS-AND-4.5A-IS-ABSENT-ENTIRELY` and
+`PROPOSAL-THE-V7.75-CLOCK-SCHEDULES-A-RETIREMENT-THAT-ALREADY-HAPPENED-UNDER-ANOTHER-NAME` that the first carries. With
+`ENTITY-NATIVE-TYPE-SYSTEM` 4.11.
+
+- **§9 — three kinds of requirement:** correctness, security and reach. A conformant peer meets the first two; a
+  floor-conformant peer also meets every reach requirement, marked `[MUST · reach]`.
+- **§1.2a, §1.2 — SHA-256 and Ed25519 are the floor `[MUST · reach]`.** **Peers:** support SHA-256 on the wire and list
+  `ecfv1-sha256` in `hash_formats`; verify Ed25519 and list `ed25519` in `key_types`; a floor identity key is Ed25519.
+  A peer that omits either is conformant and not floor-conformant. The home content format may still differ.
+- **§4.0a — a listening peer accepts `ecs` over TCP `[MUST · reach]`.** A peer that only dials needs no listener. A peer
+  that wants browser dialers SHOULD accept `ecs` over a WebSocket, which is not the TCP listener; a published
+  `websocket` profile lives at `system/peer/transport/{peer_id_hex}/{profile-id}` and never names an unspecified host.
+- **§3.5 — a signature is judged by verifying its bytes, never by where it is stored or what its unsigned fields say.**
+  At an invariant pointer no field is compared; in `included` a candidate is located by `target` and `signer`, and
+  nothing else carried is one. A signature not found is not a finding that its signer did not sign. **Nothing is
+  permanent at a pointer:** a write under `system/signature/` is governed by capability like any other path.
+  `400 signature_path_conflict` is removed. The key is always the expected signer's.
+- **§3.5, §4.6 — `system/signature` has no `algorithm` field.** **Peers:** stop writing it; a received one is ignored.
+- **§6.5 — carrying a signature persists nothing, without exception.** **Peers:** an operation no longer binds the
+  signatures `included` carries. A party that needs a signature later keeps it as its own effect.
+- **§6.2 — the signature handler, `system/signature:keep`,** required of a peer that hosts a handler that keeps a
+  signature. It stores at the invariant pointer only what verifies under the identity the request carries, answers in
+  a fixed order (`400 invalid_params`, `400 signature_unverified`, `400 unsupported_key_type`, `400
+  signature_unverified`, `404 target_not_held`), and keeps a signature as long as the peer holds its target. A
+  retention ends when the authority it serves is no longer bound; §6.9a.1's canonicalization ends none.
+  `signature_unverified` joins §3.3's 400 codes.
+- **§7.3 — verification is strict and exact.** **Peers:** Ed25519 per RFC 8032 §5.1.7 and Ed448 (pure, empty context)
+  per §5.2.7, each refusing exactly `S ≥ L`, a non-canonical or off-curve `A` or `R`, a small-order `A` or `R`, and a
+  failing cofactorless equation; a mixed-order point is not refused for its order. Sign Ed25519 deterministically.
+  A `key_type` is verified only once §7.3 states its verification, so ML-DSA-65 is not yet verifiable.
+- **§5.2, §3.6 — `extract_peer` is the first segment of `dispatch_path`.** An `entity://` authority that is not a
+  peer_id targets no peer and is never read as the local peer.
+- **§6.3 — `put` checks the path first,** then a write's admission, then `expected_hash`, then a removal's binding
+  test. **Peers:** a removal of an unbound path answers `404 not_found`; a caller that may not write the path gets
+  `403` whatever it sent.
+- **§6.9a — a declared wide seed policy (`default → *`) is conformant; a hardcoded fork is not.** The scheduled
+  retirement is removed.
+- **§9.1, §9.2 — the floor rows the negotiation already bound:** an empty `hash_formats` intersection, `key_types`
+  mutual verifiability, authoring under the active format, and never re-deriving a received identity's hash; and the
+  §4.10(c) connection-admission SHOULD.
+- **§3.13 — the `protocol` and `system/connection.transport` comments** list the transports `EXTENSION-NETWORK`
+  defines, and a binding runs inside the ordered byte stream its transport provides.
+- `ENTITY-NATIVE-TYPE-SYSTEM` 4.11: `system/signature` drops `algorithm`.
+- `ENTITY-CBOR-ENCODING` 1.17: the registry restatement names SHA-256 as the floor (`[MUST · reach]`, §1.2a), not as required.
+- §3.13: a remote peer's published transports are profiles at `system/peer/transport/{peer_id_hex}/{profile-id}` (`EXTENSION-NETWORK` §6.5.1a), the one path §4.0a names.
+
+### Changed — a signature check accepts any candidate that verifies, and a scheme is not a segment (0.8.3.30)
+
+`PROPOSAL-POST-0.8.3.29-A-SIGNATURE-CHECK-ACCEPTS-ANY-CANDIDATE-THAT-VERIFIES-AND-A-SCHEME-IS-NOT-A-SEGMENT`. With
+`ENTITY-NATIVE-TYPE-SYSTEM` 4.10. No design changes. Three choices, where two careful peers answered one input two ways.
+
+- **§5.2 — every check that a named signer signed a target is `signature_verifies`.** It holds when any candidate with
+  that target and signer verifies. A check that selects one candidate and then judges it is non-conformant. The
+  listed sites are examples, not the boundary, and the session proof, a response's signature and any count of
+  constituents are among them. **A reader downstream of the check takes the candidate that satisfied it** and does
+  not select again. `find_signature_by_signer` is removed from §5.2: it had no caller.
+- **§4.7 — the initiator's check of the responder's identity and proof is one condition on one candidate**, and the
+  candidate is the identity entity: a `system/peer` whose content hash is the floor hash of its own
+  `{public_key, key_type}`. A same-key `system/peer` with a further member is not it. **Initiators:** a decoy placed
+  first in `included` no longer ends the handshake or becomes the recorded identity. §4.6 step 2 and §6.5's response
+  arm name `signature_verifies`.
+- **§1.4, §5.4 — a path must not contain a control character** (U+0000–U+001F, U+007F), not only the null byte. The
+  rules have one site, `path_rules_hold`, which `validate_absolute_path` calls first. **Peers:** `a\x01b` is
+  `400 invalid_path` at admission and at a tree write.
+- **§5.4, §6.5 — `canonicalize` normalizes first**, so `entity://{p}/x` is `/{p}/x`, and admission tests the
+  normalized entry. `entity://{p}//x` and `entity:///x` are still `400 invalid_path`. **Admission does not test the
+  first segment:** a concrete entry whose first segment is not a peer-id is `403 capability_denied` by scope.
+- **§3.5, §3.3 — a write at a signature slot that cannot bind there is `400 signature_path_conflict`,** and binds
+  nothing at any path: a different signer or target, a signature that does not verify, a non-signature, or a slot
+  already holding a different signature that verifies at that slot. The occupant is judged at its slot. **Peers:**
+  such a write is never relocated to the slot its signer derives.
+- **§6.5 — ingestion of a carried signature refuses nothing.** A carried signature whose slot is held is not bound,
+  and the operation proceeds.
+- `ENTITY-NATIVE-TYPE-SYSTEM` 4.10: `system/tree/path` states the control-character rule.
+
 ### Changed — the fold is corrected where it contradicts itself (0.8.3.29)
 
 `PROPOSAL-POST-0.8.3.28-THE-FOLD-IS-CORRECTED-WHERE-IT-CONTRADICTS-ITSELF`. With `ENTITY-NATIVE-TYPE-SYSTEM` 4.9,
