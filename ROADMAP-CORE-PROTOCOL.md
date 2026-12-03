@@ -12,8 +12,9 @@ interoperate at the substrate.
 > **forward-looking, domain-scoped view**: the maturity ladder below and where each artifact
 > currently sits on it.
 
-**Protocol line:** V8 (Genesis tag `v0.8.0`) · **Floor:** keystone **15 generated peers,
-`--profile core` 0-FAIL** + Go/Rust/Python release-green.
+**Protocol line:** V8 (Genesis tag `v0.8.0`) · **Floor:** `--profile core` **0-FAIL** at the
+Go/Rust/Python reference implementations and at keystone's generated peers that track the current
+text, re-measured at each release.
 
 > **Versions are not restated here.** Each specification's own `**Version**:` header is
 > authoritative for that document, and the three move on independent ladders. The table below
@@ -26,9 +27,9 @@ interoperate at the substrate.
 ## The maturity ladder (recap)
 
 `M0 Proposed → M1 Ratified → M2 Landed → M3 Implemented → M4 Peer-converged (3-way) →
-M5 Validated (vectors) → M6 Keystone-converged (15 generated peers)`. The core domain's
-defining property: **everything here is at the strongest gate, M6** — independently
-re-derived by 15 languages, not just the three reference impls.
+M5 Validated (vectors) → M6 Keystone-converged (generated peers)`. The core specifications are
+at the strongest gate, **M6**: re-derived by keystone's generated peers in several languages as well
+as by the three reference implementations. The channel bindings are below it (table).
 
 ## Artifacts & maturity
 
@@ -38,7 +39,10 @@ re-derived by 15 languages, not just the three reference impls.
 | `ENTITY-CBOR-ENCODING` | `1.x` — independent | **M6** | 🟢 byte-stable v7.56→v7.77 | ECF — the wire contract (App-E conformance corpus) |
 | `ENTITY-NATIVE-TYPE-SYSTEM` | `4.x` — independent | **M6** | 🟢 | core type system + native types |
 | `EXTENSION-TREE` | `4.x` — not in this repo | **M6** | 🟢 | **tree get/put = core** (§2); snapshot/diff/merge/extract/view ride along |
-| core `test-vectors/` | pinned by sha256, not numbered | **M6** | 🟢 | ECF + crypto-agility corpora (vendored to keystone) |
+| `ENTITY-CHANNEL-ECS` | `1.x` — independent | **M4** | 🟢 | the channel binding every peer implements (§4.0, §4.0a) |
+| `ENTITY-CHANNEL-PLAIN` | `1.x` — independent | **M4** | 🟢 | optional binding: no channel protection |
+| `ENTITY-CHANNEL-TLS13` | `1.x` — independent | **M3** | 🟡 implemented by two of the three reference implementations | optional binding: TLS 1.3 |
+| core `test-vectors/` | pinned by sha256, not numbered | **M6** | 🟢 | ECF + crypto-agility corpora (vendored to keystone); the channel-binding corpus (`tls13`, `plain`) |
 
 ~~`ENTITY-CORE-MACHINE-SPEC`~~ — **RETIRED 2026-08-31** and no longer published. **G3 is closed as
 *retire*, not *make current*.** Its §1.8 is now `ENTITY-CBOR-ENCODING` §5.4 and its §6.4 was always
@@ -71,14 +75,16 @@ bounds landed (v7.75); P2 (perf shape) + P3 (distributed) are deferred, proposal
 
 ## What is NOT core (boundary note)
 
-The 22 other extensions, the SDK, applications, and all guides are **not** in this domain — they
+The other extensions, the SDK, applications, and all guides are **not** in this domain — they
 are the optional "agree → interoperate" layer in `entity-system-architecture`. The only extension
-document here is TREE, because it defines the core get/put surface. See the canonical map §1/§3.
+document here is TREE, because it defines the core get/put surface.
 
-## Notes for the content/papers project
+## Describing the core accurately
 
-- The headline story: **core is small, frozen, and independently re-derived by 15 languages.**
-  That 15-peer `--profile core` 0-FAIL gate is the credibility anchor — use it.
+- **The core is small and frozen, and its `--profile core` floor is re-derived in several
+  languages.** Say which evidence is which: keystone's generated peers share one generation
+  lineage, so their agreement is consistency within that lineage, not independent convergence.
+  The independent evidence is the three separately written reference implementations.
 - "Crypto agility" lives here as a *validated* surface (Ed448/SHA-384 seed tables), but the
   dual-algorithm *requirement* is a keystone generator-stability requirement, not a core floor
   raise — don't describe SHA-384 as mandatory for v1 conformance.

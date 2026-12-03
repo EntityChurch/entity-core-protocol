@@ -24,11 +24,13 @@ everything above it (extensions, SDK, applications) is optional and lives in the
 | `ENTITY-CORE-PROTOCOL` | the protocol — Layers 0–4; the universal-address-space / tree model |
 | `ENTITY-CBOR-ENCODING` | the Entity Canonical Form (ECF) wire contract + conformance corpus |
 | `ENTITY-NATIVE-TYPE-SYSTEM` | the core type system and native types |
-| `test-vectors/` | ECF + crypto-agility conformance corpora |
+| `channels/` | the channel bindings a session runs over: `ecs` (every peer implements it), `tls13` and `plain` (optional) |
+| `test-vectors/` | ECF, crypto-agility and channel-binding conformance corpora |
 
 **Start with** `ENTITY-CORE-PROTOCOL` **§1 Foundations** — the entity, the content hash, the
 URI/path model — then **§3 Protocol Type Definitions**, whose §3.3 carries the status codes and
-the `code` strings a peer must emit. Those three specs plus the corpus are the entire contract.
+the `code` strings a peer must emit. **§4.0** says what a channel binding must provide, and `specs/channels/`
+holds the three that are registered. Those specifications plus the corpora are the entire contract.
 
 **There is no condensed or "implementation" edition, deliberately.** A former
 `ENTITY-CORE-MACHINE-SPEC` was retired because a hand-maintained restatement of a specification
@@ -51,14 +53,15 @@ methodology, profiles, and vector index are in `GUIDE-CONFORMANCE` (shipped in
 
 Protocol line **V7 → V8** (Genesis tag `v0.8.0`).
 
-**Three documents, three independent version lines.** A document's `**Version**:` header is a claim
-about *that document's* content, and it moves when a conformant implementation of the previous text
-could be non-conformant under the new one. `ENTITY-CORE-PROTOCOL` carries the repository's release
-number; `ENTITY-CBOR-ENCODING` (`1.x`) and `ENTITY-NATIVE-TYPE-SYSTEM` (`4.x`) are on their own
-ladders and have never tracked it. **Read each header rather than inferring one from another.**
+**Every document has its own version line.** A document's `**Version**:` header is a claim about
+*that document's* content, and it moves when a conformant implementation of the previous text could
+be non-conformant under the new one. `ENTITY-CORE-PROTOCOL` carries the repository's release number;
+`ENTITY-CBOR-ENCODING` (`1.x`), `ENTITY-NATIVE-TYPE-SYSTEM` (`4.x`) and each channel binding in
+`specs/channels/` (`1.x`) are on their own ladders and have never tracked it. **Read each header
+rather than inferring one from another.**
 
-**The public surface** is the normative text of those three specifications and the conformance
-corpora in `specs/test-vectors/`, which are identified by **corpus name and artifact sha256, never
+**The public surface** is the normative text of the specifications in `specs/`, the channel
+bindings in `specs/channels/` included, and the conformance corpora in `specs/test-vectors/`, which are identified by **corpus name and artifact sha256, never
 by filename**. Informative notes, worked examples, the `.diag` sources, this file and the roadmap
 are outside it. `CHANGELOG.md` says what moved and whether it can break an existing implementation.
 

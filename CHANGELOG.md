@@ -3,11 +3,177 @@
 All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), with one
+exception while it is in the `0.8` series: a patch release can break an existing implementation, and
+each release says so in its own notes.
 
 ## [Unreleased]
 
 Development lands on `dev`; `master` carries the last release.
+
+## [0.8.4] — 2026-12-02
+
+**Six documents, six version lines.** Each specification's `**Version**:` header is a claim about
+*that document's* content and moves when that document's obligations do. `ENTITY-CORE-PROTOCOL`
+carries this repository's release number. `ENTITY-CBOR-ENCODING` and `ENTITY-NATIVE-TYPE-SYSTEM` are
+on independent ladders and have never tracked it. **Three channel-binding specifications are
+published for the first time** under `specs/channels/` — `ENTITY-CHANNEL-ECS`, `ENTITY-CHANNEL-TLS13`
+and `ENTITY-CHANNEL-PLAIN` — and each is on its own ladder too, versioned by its own header and
+registered by its row in `ENTITY-CORE-PROTOCOL` §4.0a. Read each header rather than inferring one
+from another.
+
+**How to read the number in the `0.8` series.** Releases stay in the `0.8` series for now, and a
+patch-level release can break an existing implementation: this one does, at the wire. Read the
+*Changed in ways that can break an existing caller* section of each release, never the size of the
+version step.
+
+**Why the entries below carry a fourth component.** Development between releases runs under a
+trailing component on `ENTITY-CORE-PROTOCOL`'s version — `0.8.3.1` through `0.8.3.42` — whose only
+job is to tell implementers that core text moved without inventing a release number between
+releases. Each marks one landed change. **The component is stripped when a release is cut**, the
+same way `0.8.2.x` was stripped at `0.8.3`; the per-revision marks stay in these notes because
+implementations cite them. Where an entry describes a rule that a later entry in the same cycle
+replaced or withdrew, the later entry is the one this release publishes.
+
+**The public surface these notes are measured against** is the normative text of the specifications
+in `specs/`, now including `specs/channels/`, and the conformance corpora in `specs/test-vectors/`:
+`ecf-conformance`, `crypto-agility`, and **`channel-bindings`, new in this release** (known-answer
+vectors for the `tls13` and `plain` binding values and a signed session proof). `ecf-conformance`
+gains `envelope-name-vectors`, three rows for the name a response gives the request it answers
+(§3.3). Its main artifact has not moved; its changelog records that `peer_id.1` and `peer_id.2`
+encode the second peer-id spelling this release refuses (0.8.3.21), and gives the corrected values.
+
+**The locked wire core is not untouched in this release, and a peer built to `0.8.3` cannot connect
+to one built to this text.** What did not move: the frame (§1.6) is still a 4-byte big-endian length
+followed by the CBOR envelope; `system/protocol/execute` and `system/protocol/execute/response` are
+still the two message types, with no field removed or renumbered; and no `content_hash_format` or
+`key_type` code is renumbered or newly allocated (`0x20`–`0x7E` of the format table moves from
+*Reserved* to *Never allocated*) ([ADR-0002]). What did: **every connection now runs inside a channel
+binding**, and frames travel in the binding's transport messages, whose one-byte `DATA` and `CLOSE`
+types (§4.0) sit below the frame. **The handshake is replaced:** the `hello` exchange and its nonce
+are gone, the responder's first frame carries its `hello` and a signed session proof, and
+`authenticate` carries the initiator's (§4.1, §4.6, §4.7). EXECUTE gains `audience` and
+`expires_at`; EXECUTE_RESPONSE gains `request` and a mandatory signature (§3.2, §3.3). The core type
+floor gains `system/protocol/connect/session-proof` (§9.5).
+
+### Changed in ways that can break an existing caller
+
+**A peer conformant to the last published text can be non-conformant under this one.** Each item
+below is a thing an implementation must now emit, accept, refuse or compute differently; the sections
+further down carry the full reasoning and the section numbers. The first four change the wire itself;
+the next five close holes through which a caller could reach authority it was not given.
+
+- **Every connection is one mutually authenticated, encrypted session over a named channel
+  binding.** `ecs` — a hybrid post-quantum Noise exchange (X25519 with ML-KEM-768) and
+  ChaCha20-Poly1305 transport messages — is the binding every peer implements; `tls13` and `plain` are
+  optional. A binding is chosen by the address (`system/transport.channel`, absent meaning `ecs`),
+  never negotiated, and `plain` is never a default or a fallback. Each peer proves its key in a
+  session proof that signs the binding value, the binding's name and its declarations; `encryption`
+  and `compression` leave negotiation, and `invalid_nonce` and `connection_sequence_error` leave the
+  protocol. Before establishment, a frame that is not an `authenticate` ends the session with no byte
+  sent, and a dialer's establishment is bounded by a declared deadline. *(0.8.3.26, 0.8.3.27,
+  0.8.3.42)*
+- **Every response is signed and names the request it answers, and a caller discards one that is
+  not.** `request` is SHA-256 over the request's root hash and its `included` keys (ECF §5.3). An
+  unsigned response, or one whose `request` names nothing outstanding, is discarded, and the request
+  fails at its deadline as `recv_timeout` rather than `502 protocol_error`. A response carries the
+  `request_id` it answers, or `""` when it read none. *(0.8.3.27, 0.8.3.29, 0.8.3.42)*
+- **The wire wrapper is closed.** An envelope holds `root` and, only when it has entries,
+  `included`; every entity in it holds exactly `type`, `data` and `content_hash`. Anything else is
+  `400 invalid_request`, and that covers an `included` that is null or empty, so a sender writes
+  `{root}`, never `{root, included: {}}`. Every `included` key is bound at the receive boundary, and a mis-keyed entry,
+  referenced or not, is `400 hash_mismatch`. The boundary judges its causes in one order, enforces a
+  declared nesting-depth bound (`400 invalid_request`), and refuses a CBOR tag anywhere in the frame
+  `400 non_canonical_ecf`. *(0.8.3.23, 0.8.3.24, 0.8.3.27, 0.8.3.29, 0.8.3.42)*
+- **An authored request names its `audience`, and a request the channel cannot protect carries a
+  signed `expires_at`.** `audience` is required with `author`, and one that is not the local peer is
+  `400 invalid_request`. A request carried for another author, or any authored request over a binding
+  that is not secure, needs `expires_at` (`400 invalid_request` without it, `403 request_expired`
+  after it) and runs under its own capability only, never the carrying session's grant. A resend is a
+  new request under a new, unpredictable `request_id`, and a core peer MUST NOT refuse a request
+  because it repeats one already answered. *(0.8.3.26, 0.8.3.27, 0.8.3.42)*
+- **A request's capability chain is verified from what the request carries, and from nothing
+  else.** A link the peer's store happens to hold admits it for no request. Collecting the chain over
+  the store told a caller whether the peer held a chain under a hash the caller named. *(0.8.3.42)*
+- **`revoke` and `configure` are authorized on the path they write.** `revoke` on the revocation
+  marker for that token, `configure` on the policy entry for that pattern, whatever `EXECUTE.resource`
+  says; a refusal is `403 capability_denied`. A caller allowed to revoke one token could revoke any,
+  and one allowed to configure one entry could replace any peer's. *(0.8.3.26, 0.8.3.42)*
+- **Losing state never widens authority.** Every presentable root the local key signs is recorded
+  at `system/capability/issued/{hex(h)}` before it leaves the peer, and a root whose record is not held
+  answers `403 capability_denied` where it answered `200`. Runtime-minted tokens carry a 16-byte random
+  `nonce`; across a restart, markers survive or records do not; a store failure is `500 storage_error`,
+  never an absent marker or a shorter listing. *(0.8.3.34)*
+- **Revocation is checked at every link, and a remote holds at most one live handshake token.**
+  Markers are the only revocation authority and `supports_revocation` is removed. Recording a freshly
+  minted handshake token revokes, in the same step, every unexpired, unrevoked handshake token recorded
+  for that remote identity, at both ends; a session still using the replaced token is refused
+  `403 capability_revoked` and re-authenticates. *(0.8.3.26, 0.8.3.38, 0.8.3.41)*
+- **A grant or restriction the verifier cannot read grants nothing.** A grant missing `handlers`,
+  `resources` or `operations` was read as an empty scope, which failed open; it now satisfies nothing
+  in any dimension. An unknown `delegation_caveats` key, a caveat block that is not a map, or a caveat
+  of the wrong type denies the link; a grant entry whose `constraints` carry a key the target handler
+  does not declare (`constraint_keys`) is skipped by every check that reads it. *(0.8.3.24, 0.8.3.26,
+  0.8.3.41, 0.8.3.42)*
+- **Scope patterns compare the way they match.** `patterns_overlap` treats a peer wildcard (`/*/…`)
+  as overlapping the peer it stands for, so a target inside a grant's wildcard exclude is now
+  `403 capability_denied`. `operations` and `peers` match by the id-scope grammar, an absent field
+  never skips a comparison against another link, and a link with an unmatchable `handlers` or
+  `resources` pattern is refused at chain verification. An `exclude` entry that breaks the path rules
+  or cannot match is `400 invalid_path` at admission. *(0.8.3.29, 0.8.3.36, 0.8.3.42)*
+- **What a peer mints because a caller asked is bounded by the caller's own token, each side read
+  in the frame of the party that signed it.** `request`, `configure`, `register` and every extension
+  mint at a caller's request answer `403 scope_exceeds_authority` where a local reading answered
+  `200`. A remote `keep` names one path the caller may read and answers *held* only there. A grant
+  carrying `minted_under` is checked at dispatch against the chain it was minted under; a presented
+  capability carrying it is refused. *(0.8.3.26, 0.8.3.27, 0.8.3.32, 0.8.3.42)*
+- **No handler receives a grant it did not declare.** The default self-grant is deleted. A handler
+  with a declared grant scope and no grant is `403 permission_denied`, the code now defined for the
+  handler's own grant, validated after the caller's check; a handler with no runnable body is `501`,
+  never `404`. `register` installs at the resource's pattern, and a `manifest.pattern` that differs is
+  `400 manifest_pattern_mismatch`. *(0.8.3.6, 0.8.3.13, 0.8.3.26, 0.8.3.29, 0.8.3.42)*
+- **Capability validity is one predicate on the verifier's clock, and its clock checks belong to the
+  peer that verifies.** Expiry and not-yet-valid are `403 capability_expired` and
+  `403 capability_not_yet_valid`, and a link whose `created_at` is past `now + S` is not yet valid. A
+  sender presenting a credential its target minted checks only what the credential's bytes fix, and
+  MUST NOT refuse it on its scope, expiry, revocation or any clock check; the target decides.
+  *(0.8.3.26, 0.8.3.37, 0.8.3.39, 0.8.3.42)*
+- **A signature is judged by verifying its bytes, and carrying one persists nothing.** Any candidate
+  by the named signer that verifies suffices, so a third party adding a bad signature to `included` can
+  no longer get an honest request denied. A peer no longer binds the signatures an envelope carries;
+  one that needs a signature later keeps it, through `system/signature:keep` where it hosts a handler
+  that does. `system/signature` loses `algorithm`, and `signature_path_conflict` is removed.
+  Ed25519 and Ed448 verification is strict as §7.3 states it. *(0.8.3.18, 0.8.3.26, 0.8.3.29,
+  0.8.3.30, 0.8.3.31)*
+- **The zero hash has one spelling, and a present `expected_hash` is always a condition.**
+  `ZERO_HASH` is `0x00` followed by 32 zero bytes, and no other byte string. A present null or
+  `ZERO_HASH` `expected_hash` is create-only (`409 hash_mismatch` if the path is bound), where a null
+  used to overwrite unconditionally. A received null equals absent as a MUST, and a zero value (`0`,
+  `""`, `[]`, `false`) is present. `put` checks the path first, and removing an unbound path is
+  `404 not_found`. *(0.8.3.31, 0.8.3.42)*
+- **A path is absolute if and only if it begins with `/`, and the address is read before the
+  signature.** `{X}/a` is under the local peer even when `X` is a peer-id. A control character in a
+  path is `400 invalid_path`; `entity://{p}/x` normalizes to `/{p}/x`, and an authority that is not a
+  peer-id targets no peer. A request that fails both its address and its verification is `400`,
+  never `401` or `403`, in every connection state. *(0.8.3.25, 0.8.3.30, 0.8.3.31, 0.8.3.32)*
+- **One key has one peer-id, and a code a peer does not run is named.** The SHA-256 form of an
+  Ed25519 key is not a peer-id and is refused (`400 unsupported_key_type`, or `400 invalid_path` as a
+  path's first segment). A Reserved format or key-type code is never emitted and is refused. An
+  address under a `content_hash_format` the peer does not run is `400 unsupported_content_hash_format`
+  wherever it is resolved, never a miss. SHA-256 and Ed25519 are the floor a floor-conformant peer
+  supports. *(0.8.3.8, 0.8.3.12, 0.8.3.16, 0.8.3.21, 0.8.3.25, 0.8.3.27, 0.8.3.31, 0.8.3.42)*
+- **One refusal order runs from the boundary to the handler.** Member types, address, structure,
+  signature, the author's deadline, the chain, resource admission, handler resolution, scope,
+  validity, revocation, the handler's grant, operation existence, then the handler (§5.2, §6.5).
+  `targets: []` and `request_id: ""` are `400 invalid_request`. Under a capability covering the handler
+  for another operation, a denied operation is `403 capability_denied`, never `404`. *(0.8.3.27,
+  0.8.3.29, 0.8.3.40, 0.8.3.42)*
+
+**Introduced and withdrawn within this cycle, so a peer built to `0.8.3` has nothing to change:**
+the per-request `once` field, the `once_max_ms` declaration and their three codes (added at
+0.8.3.27; at-most-once is now the optional `EXTENSION-ONCE`, at 0.8.3.40), and
+`401 not_session_author` (0.8.3.26, retired at 0.8.3.27). A peer built against an intermediate
+revision that implemented either removes it.
 
 ### Fixed — a restriction no reading drops, and the second review's rows follow their homes (0.8.3.42)
 

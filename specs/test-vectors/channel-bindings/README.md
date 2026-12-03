@@ -9,8 +9,8 @@ inputs of a binding's exchange and gives the values a conformant stack computes 
 | `plain-binding-vectors.json` | `ENTITY-CHANNEL-PLAIN.md` | the binding value for fixed openings, including §2's known-answer vector | `7dc8943c23e942eb35e7eba1e9281e4ca428125c50722de2012212be0e1dea1e` |
 
 **Cite a vector as `(spec-version, corpus-name, artifact sha256)`**, the same form as `ecf-conformance`. The
-corpus name is `channel-bindings`. The `ecs` binding's vectors are published with its session conformance corpus
-and are not duplicated here.
+corpus name is `channel-bindings`. This corpus holds no `ecs` vectors:
+`ENTITY-CHANNEL-ECS.md` §7 states what a conformant `ecs` stack emits and accepts.
 
 **The TLS 1.3 vector's inputs are the values each random draw produced, never a seed** (`ENTITY-CHANNEL-TLS13.md`
 §6). A stack whose draws can be fixed reproduces the vector byte for byte. A stack whose draws cannot be fixed shows
