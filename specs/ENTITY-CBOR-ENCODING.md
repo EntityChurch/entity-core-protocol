@@ -1,6 +1,6 @@
 # Entity CBOR Encoding Specification
 
-**Version**: 1.12
+**Version**: 1.16
 **Status**: Active
 
 This specification defines the encoding format for the Entity Core Protocol. All compliant implementations MUST follow this specification to ensure interoperability.
@@ -268,14 +268,12 @@ Entity:
   data: {
     peer_id: "2KZF...",
     timestamp: 1737900000000,
-    protocols: ["entity-core/1.0"],
-    nonce: "abc123"
+    protocols: ["entity-core/1.0"]
   }
 
 ECF encoding of {type, data} (diagnostic notation):
 {
   "data": {
-    "nonce": "abc123",
     "peer_id": "2KZF...",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000
@@ -308,7 +306,9 @@ Content hashes encode BOTH the encoding format and hash algorithm. This enables 
 | 0x07 | ecfv1-blake2b-512 | ECF v1 | BLAKE2b-512 | 64 bytes | Reserved |
 | 0x08 | ecfv1-shake128-256 | ECF v1 | SHAKE128-256 | 32 bytes | Reserved |
 | 0x09 | ecfv1-k12 | ECF v1 | KangarooTwelve | variable | Reserved |
-| 0x0A-0xEF | — | — | — | — | Reserved (future) |
+| 0x0A-0x1F | — | — | — | — | Reserved (future) |
+| 0x20-0x7E | — | — | — | — | **Never allocated** — the first byte of a domain-tagged signing input (`ENTITY-CORE-PROTOCOL.md` §7.3) |
+| 0x7F-0xEF | — | — | — | — | Reserved (future) |
 | 0xF0-0xFD | — | — | — | — | Experimental range |
 | 0xFE | — | — | — | — | Reserved (mirror of `key_type` experimental slot) |
 | 0xFF | — | — | — | — | **Never allocatable** — see below |
@@ -356,7 +356,7 @@ format-code = VARINT             ; multicodec-style LEB128; see registry (§4.3)
 digest = *OCTET                  ; length determined by format
 ```
 
-**The format code is a multicodec-style LEB128 varint, never a fixed octet (normative).** Codes 0–127 encode as a single byte with no continuation bit set; codes ≥ 128 extend to two or more bytes, the continuation bit set on each non-final byte. Every currently allocated code is below 0x80, so its on-wire encoding is byte-for-byte identical to a one-byte fixed-width field — but a decoder MUST read the leading bytes as a varint, because a code beyond 0x7F is a normal multi-byte sequence and not an error. `ENTITY-CORE-PROTOCOL.md` §7.3 is the normative home of the varint encoding and §1.2 of the registry it indexes.
+**The format code is a multicodec-style LEB128 varint, never a fixed octet (normative).** Codes 0–127 encode as a single byte with no continuation bit set; codes ≥ 128 extend to two or more bytes, the continuation bit set on each non-final byte. Every currently allocated code is below 0x80, so its on-wire encoding is byte-for-byte identical to a one-byte fixed-width field — but a decoder MUST read the leading bytes as a varint, because a code beyond 0x7F is a normal multi-byte sequence and not an error. The encoding is minimal: an encoder emits the minimal varint and a decoder refuses any other — a varint of more than one byte whose final byte is `0x00`, or of more than nine bytes, is malformed. `ENTITY-CORE-PROTOCOL.md` §7.3 is the normative home of the varint encoding and §1.2 of the registry it indexes.
 
 *(v1.8 — this grammar read `format-code = OCTET`, the fixed-width form that preceded the varint reframing. Appendix E, which is this specification's own normative conformance contract, already required the varint reading and mandates a vector with `format_code ≥ 0x80` — a value an `OCTET` grammar cannot express — so the document contradicted itself and the half that is executable was the correct one. Reported as the second half of `F20`.)*
 
@@ -395,16 +395,16 @@ The format registry enables protocol evolution:
 
 ### 4.7 Format Capability Advertisement
 
-Peers advertise supported hash formats in the HELLO message:
+Peers advertise supported hash formats in their connect declarations — the responder's `hello` and the initiator's `authenticate` (`ENTITY-CORE-PROTOCOL.md` §3.8, §4.5). The responder's (1.13):
 
 ```cddl
 hello = {
   peer_id: tstr,
   protocols: [+ tstr],
   timestamp: uint,
-  nonce: bstr,                   ; 32 random bytes
   ? hash_formats: [+ tstr],     ; Supported formats, defaults to ["ecfv1-sha256"]
   ? key_types: [+ tstr],        ; Supported key types, defaults to ["ed25519"]
+  ? skew_ms: uint,
   * tstr => any
 }
 ```
@@ -417,7 +417,6 @@ hello = {
     "peer_id": "2KZF...",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000,
-    "nonce": "dGVzdG5vbmNl...",
     "hash_formats": ["ecfv1-sha256", "ecfv1-blake3"],
     "key_types": ["ed25519"]
   }
@@ -461,7 +460,8 @@ Messages are wrapped in envelopes:
 ```
 envelope = {
   "root": entity,
-  "included": { hash-bytes => entity, ... }  ; optional, keyed by content hash
+  "included": { hash-bytes => entity, ... }  ; keyed by content hash; absent when it
+                                              ;   has no entries, never written empty
 }
 
 entity = {
@@ -479,6 +479,16 @@ hash-bytes = bytes                            ; format-code + digest; LENGTH DET
 - `included` keys: CBOR byte strings (same format as content_hash)
 - See §4.5 for hash wire encoding specification
 
+A frame's envelope is closed: `ENTITY-CORE-PROTOCOL.md` §3.1.
+
+**An envelope's name (normative).** The name of an envelope is SHA-256 over the ECF encoding of one array: the root's `content_hash`, then every key of `included` in the envelope's own canonical order (§4.1), each as the byte string it is on the wire. It is carried as a `system/hash` under format code `0x00` (§4.3, §4.5), whatever format the envelope's own hashes use:
+
+```
+name = 0x00 ‖ SHA-256( ECF( [ root.content_hash, key_1, key_2, … ] ) )
+```
+
+An envelope with no `included` entries is named over the one-element array `[root.content_hash]`. The name reuses the hashes the envelope already carries, so computing it is one SHA-256 over a few dozen bytes per entity and never a second pass over the envelope's content. It identifies the envelope only where every one of those hashes binds to what it labels and the envelope is canonical with a closed wrapper; `ENTITY-CORE-PROTOCOL.md` §3.3 states when a responder issues it, as an EXECUTE_RESPONSE's `request`.
+
 > **Digest width is never restated here.** §4.5 is authoritative (`digest = *OCTET ; length determined by format`), and any width above is illustrative of a specific registry entry, never a constraint. Freezing one entry's width into the wire-format section — which is where implementers read — produces a restatement that looks authoritative and gets read instead of the source. Barred corpus-wide by `SPECIFICATION-FORMAT` §8.4.5 (`entity-system-architecture`).
 
 ---
@@ -489,7 +499,7 @@ hash-bytes = bytes                            ; format-code + digest; LENGTH DET
 
 > **Three acts, and this section binds two of them.** *Relaying* an entity (store the original, forward the original) and *re-encoding* one (lossless parse, canonical re-encode) are both claims that **this is still the sender's entity**, and both MUST preserve every byte of meaning — including content the implementation does not model. *Transforming* an entity — deliberately authoring a derived one — is neither: it produces a **new content hash**, the publisher **signs it as their own**, the original remains intact and independently addressable, and the only thing lost is deduplication against the original, which is a cost the transformer chose. **A transform is not a fidelity violation. Silently emitting a transform while claiming a relay is.** *(v1.6 — this frame is new, and item 5 below went SHOULD → MUST with it; §4.6 and §9.3's unknown-**format** preservation lines went SHOULD → MUST at the same time and now name this section as their authority. The rule had thirteen homes at two strengths, and the canonical home carried the weak one. The argument that settles the strength is `ENTITY-CORE-PROTOCOL.md` §2.10's own: content hashing covers the whole of `{type, data}`, so a peer that strips a field it did not model publishes a different hash for the same entity and breaks content addressing for every downstream peer — a correctness claim about the network does not belong under a SHOULD.)*
 
-1. Validate hash on receipt (compute from {type, data}, compare) — **self-consistency, and only half of the obligation**: an entity that hashes to its own content is still wrong under an address that is not its hash. **Resolution integrity `[MUST]` (`ENTITY-CORE-PROTOCOL.md` §1.8, 0.8.2.23): never resolve an entity used for an authority decision through an address not verified against its content.** Satisfied by binding each `included` map key to the entity under it, **or** by discarding wire keys at the decode boundary and addressing by a `content_hash` validated under this item — the latter **only** where this item runs at every ingress.
+1. Validate hash on receipt (compute from {type, data}, compare) — **self-consistency, and only half of the obligation**: an entity that hashes to its own content is still wrong under an address that is not its hash. **Resolution integrity `[MUST]` (`ENTITY-CORE-PROTOCOL.md` §1.8, 0.8.2.23): never resolve an entity used for an authority decision through an address not verified against its content.** Satisfied by binding every `included` map key to the entity under it at the receive boundary, referenced or not, and refusing a mis-keyed entry `400 hash_mismatch` (`ENTITY-CORE-PROTOCOL.md` §1.8, 0.8.3.27). Discarding wire keys and addressing by a validated `content_hash` instead is not conformant: an envelope's name, defined above, identifies it only if every key binds.
 2. Trust validated hash thereafter — MUST NOT recompute
 3. Store original bytes
 4. Forward original — MUST NOT re-serialize
@@ -630,7 +640,7 @@ peer-id = text
 
 ### 7.4 Open Types
 
-All Entity structures allow additional properties:
+All Entity structures allow additional properties in `data` (a frame's envelope is closed: `ENTITY-CORE-PROTOCOL.md` §3.1):
 
 ```cddl
 my-type = {
@@ -804,7 +814,6 @@ CBOR diagnostic notation (RFC 8949 §8) provides human-readable representation.
 {
   "type": "system/protocol/connect/hello",
   "data": {
-    "nonce": h'A1B2C3D4E5F6...',
     "peer_id": "2KZF...",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000
@@ -857,7 +866,7 @@ Decoders MUST:
 5. Validate UTF-8 in text strings — invalid UTF-8 is `400 non_canonical_ecf`, a member of item 1's class (1.11)
 6. Bound the nesting depth of a received frame at or before every walk of it — `ENTITY-CORE-PROTOCOL.md` §4.10(d) (1.11)
 
-**Not well-formed versus not canonical `[MUST]` (1.11).** The line between `400 invalid_request` and `400 non_canonical_ecf` is RFC 8949 §3 **well-formedness**; `ENTITY-CORE-PROTOCOL.md` §4.7 is the codes' home. **Not well-formed** → `invalid_request`. RFC 8949 §3 is the definition and the list illustrates it: truncated (including after a tag head), a reserved additional-information value (28–30), additional-information 31 on major type 0, 1 or 6, a break (`0xff`) outside an indefinite-length item, a two-byte simple value below 32. **Well-formed but not ECF** → `non_canonical_ecf`: a tag (§6.3), an indefinite length, a non-minimal head, a non-shortest float, a non-canonical NaN, keys out of order, duplicate keys, invalid UTF-8 in a text string, `undefined`, and any unassigned simple value (§3.5). (1.12)
+**Not well-formed versus not canonical `[MUST]` (1.11).** The line between `400 invalid_request` and `400 non_canonical_ecf` is RFC 8949 §3 **well-formedness**; `ENTITY-CORE-PROTOCOL.md` §4.7 is the codes' home. **Not well-formed** → `invalid_request`. RFC 8949 §3 is the definition and the list illustrates it: truncated (including after a tag head), a reserved additional-information value (28–30), additional-information 31 on major type 0, 1 or 6, a break (`0xff`) outside an indefinite-length item, a two-byte simple value below 32. **Well-formed but not ECF** → `non_canonical_ecf`: a tag (§6.3), an indefinite length, a non-minimal head, a non-shortest float, a non-canonical NaN, keys out of order, duplicate keys, invalid UTF-8 in a text string, `undefined`, and any unassigned simple value (§3.5). (1.12) A frame that is not well-formed anywhere is `invalid_request`, whatever non-canonical feature precedes the fault (1.13).
 
 **The boundary is where this binds `[MUST]`.** `ENTITY-CORE-PROTOCOL.md` §1.11 is the normative home: a conformant peer *"emits canonical conformant bytes at the boundary"* and *"accepts only canonical conformant bytes at the boundary"*, and MUST NOT *"accept any byte sequence at the boundary that is not canonical ECF."* Bytes that decode as valid CBOR but are not canonical — an indefinite length, a non-minimal integer, keys out of order, a tag on a data field — are refused; they are **not** accepted and re-encoded.
 
@@ -1024,14 +1033,12 @@ Input: {
   "data": {
     "peer_id": "2KZFtest",
     "protocols": ["entity-core/1.0"],
-    "timestamp": 1737900000000,
-    "nonce": "testnonce"
+    "timestamp": 1737900000000
   }
 }
 ECF encoding of {type, data} (keys sorted):
 {
   "data": {
-    "nonce": "testnonce",
     "peer_id": "2KZFtest",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000

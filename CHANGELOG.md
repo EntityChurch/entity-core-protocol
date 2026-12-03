@@ -9,6 +9,148 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Changed — the fold is corrected where it contradicts itself (0.8.3.29)
+
+`PROPOSAL-POST-0.8.3.28-THE-FOLD-IS-CORRECTED-WHERE-IT-CONTRADICTS-ITSELF`. With `ENTITY-NATIVE-TYPE-SYSTEM` 4.9,
+`ENTITY-CBOR-ENCODING` 1.16 and the channel bindings `ENTITY-CHANNEL-ECS`, `ENTITY-CHANNEL-TLS13` and
+`ENTITY-CHANNEL-PLAIN` 1.1. No design changes. Each item below is a place where `0.8.3.28` answered one input two ways,
+or stated an answer it did not mean.
+
+- **§6.8, §6.1, §6.2 — a compiled handler with a grant scope and no grant is `403 permission_denied` again.**
+  Dispatch with no grant is only for a compiled handler whose `requested_scope` and `internal_scope` are each absent
+  or empty. A grant that is present and fails a check is `403 permission_denied` for every handler. §6.2 states the
+  grant scope without truthiness.
+- **§5.2 — the refusal order is §6.5's, in full:** member types → address → structure → signature → the author's
+  deadline → the chain → **resource admission** (`400 invalid_path`) → **handler resolution** (`404`) → scope →
+  validity → revocation → the handler's grant → operation-existence → the `once` step → the handler.
+- **§5.2 — member types is the EXECUTE's declared types in full.** It types `resource` down to each path, and
+  `params` is an entity whose `content_hash` binds it (`400 invalid_request`; §1.8 and §3.4 change with it). It
+  judges presence and the two stated minimums: **`targets: []` and `request_id: ""` are `400 invalid_request`**. It
+  judges only the members §3.2 declares. A member an extension adds is the extension's to judge, never a core `400`.
+- **§5.2, §5.5 — any verifying signature by the named signer suffices.** Other signatures over the same target,
+  including ones naming that signer that do not verify, are ignored. This holds for the request's own signature,
+  every single-signer chain link and every multi-signature constituent. **Senders and receivers:** a third party
+  that adds a signature to `included` can no longer get an honest request denied.
+- **§4.11, §6.5 — the receive boundary is judged cause by cause:** size → framing → depth → non-canonical ECF → the
+  wrapper → the entity test → hash format → the root's binding → the `included` key bindings. **Within hash format,
+  a malformed hash wins** over an unsupported one, so a frame gets one code whatever its map order.
+- **§4.7 — a connect EXECUTE is typed at a new step 1a,** after pre-admission and before `501`. **It carries none of
+  `author`, `capability`, `audience`, `expires_at` or `once: true`**: each is `400 invalid_request` at step 4, after
+  `501` and `409`. **Senders:** §4.2a says a connect EXECUTE is sent with none of the four.
+- **§6.5, §5.4 — resource admission covers `exclude` as well as `targets`:** an entry that breaks §1.4's path rules
+  (a null byte, an empty segment) or canonicalizes to `NEVER_MATCH` is `400 invalid_path`. `CORE-TREE-PATH-FLEX-1`
+  and §5.4 no longer allow admitting such a request. In §5.2, **`effective_targets` treats an unmatchable caller
+  exclude as covering every target.**
+- **§6.3 — a `get` with no `resource` is checked on its prefix** (the root, for the empty target) by row 1's
+  algorithm. A denial is `403 capability_denied`.
+- **§3.3 — a refusal that read no `request_id` carries the empty string.**
+- **Wording, nothing changes for a peer that followed the design:** §5.2's `once` pseudocode and its grantee
+  clause; §4.6 step 1's `declarations`; §3.1's no-author example; §3.3's 400 code list; §8.3 and §4.6 on `401`;
+  §3.13 `parameters`, `suite` and the session record's lifetime; §1.6; §1.2's *Never allocated* status; §1.11;
+  §1.12 P-1; §4.2; §4.10's MUSTs and `429 rate_limited`; §6.7; §9.1's pre-admission and connect rows.
+  `ENTITY-NATIVE-TYPE-SYSTEM` 4.9 types `params` and `result` as `core/entity`, adds `budget_consumed`, and
+  declares `system/bounds` with core §3.11's seven fields. `ENTITY-CBOR-ENCODING` 1.16 deletes the retired `nonce`
+  from three examples. `ENTITY-CHANNEL-TLS13` 1.1 states exporter correctness as the requirement and allows a
+  ClientHello offering early data to be refused or aborted. `ENTITY-CHANNEL-ECS` 1.1 and `ENTITY-CHANNEL-PLAIN` 1.1
+  correct one sentence each.
+
+### Fixed — every restatement the last two folds moved is re-read against its authority (0.8.3.28)
+
+With `ENTITY-CBOR-ENCODING` 1.15. No new rule: each line now says what the section it cites says.
+
+- **ECF §4.3's format table** splits `0x0A`–`0xEF` as `ENTITY-CORE-PROTOCOL` §1.2 does: `0x20`–`0x7E` are never
+  allocated. **ECF §4.5** states §7.3's one-encoding rule for a varint.
+- **§9.1's rows** gain what their sections now say: the responder's first frame is its `hello` (§4.11); a code the
+  peer does not run is `unsupported_content_hash_format` at any width (§6.3); `unregister` removes no signature (§6.13); the
+  pre-authentication bounds (e)–(h) (§4.10).
+
+### Changed — a request carried by another is verified on its own, every response is signed, and the secure channel is a binding (0.8.3.27)
+
+`PROPOSAL-POST-0.8.3.26-A-REQUEST-CARRIED-BY-ANOTHER-IS-VERIFIED-ON-ITS-OWN-AND-THE-CORE-KEEPS-NO-REQUEST-STATE`,
+`PROPOSAL-POST-0.8.3.26-THE-SESSION-IS-A-CORE-CONTRACT-AND-THE-SECURE-CHANNEL-UNDER-IT-IS-A-BINDING` and
+`PROPOSAL-POST-0.8.3.25-B-WHAT-THE-SESSION-FOLD-LEFT-OPEN`. With `ENTITY-CBOR-ENCODING` 1.14,
+`ENTITY-NATIVE-TYPE-SYSTEM` 4.8, and three new channel binding documents under `specs/channels/`. **A wire break:**
+a peer at this revision discards an unsigned response and refuses a session proof without `channel` and
+`declarations`, so it does not interoperate with a peer at `0.8.3.26`.
+
+- **§4.0, §4.0a — the secure channel is a contract, and each channel is a binding.** Core states what every
+  binding provides and what a secure one adds; §4.0a registers `ecs` (the floor, every peer), `tls13` and `plain`,
+  each in its own document: `specs/channels/ENTITY-CHANNEL-ECS.md`, `ENTITY-CHANNEL-TLS13.md`,
+  `ENTITY-CHANNEL-PLAIN.md`. An address names its binding (`system/transport.channel`, absent meaning `ecs`);
+  nothing is negotiated, and `plain` is never a default or a fallback.
+- **§3.8, §4.6 — the session proof signs the binding it ran on and the declarations** (`channel`, `declarations`).
+- **§4.2a — a session carries any request that verifies on its own.** `401 not_session_author` is retired. A
+  request the channel cannot protect (carried, not its author's own session, or over a binding that is not secure)
+  carries a signed `expires_at` and is refused `403 request_expired` after it; a carried request runs under its own
+  capability only. A resend is a new request.
+- **§4.2b — at-most-once, at the author's request:** `once`, declared by `once_max_ms`; `501 once_unsupported`,
+  `409 duplicate_request_id`, `503 once_record_full`.
+- **§3.3 — every response is signed and names the envelope it answers** (`request`, SHA-256 over the root's
+  `content_hash` and the `included` keys; ECF §5.3). A response that fails either is discarded; a refusal with no
+  `request` ends nothing; a response is never answered.
+- **§3.1 — the wire wrapper is closed:** `root` and, only with entries, `included`; each entity map `type`, `data`,
+  `content_hash`. **Senders:** an envelope with no `included` entries is written `{root}`, never
+  `{root, included: {}}`.
+- **§5.2 — one refusal order from the boundary to the handler:** member types, address, structure, signature, the
+  author's deadline, the chain, scope, validity, revocation, operation-existence, then the `once` step.
+- **§1.8 — one resolution-integrity mechanism:** every `included` key is bound at the receive boundary; a mis-keyed
+  entry, referenced or not, is `400 hash_mismatch`.
+- **§6.3 — a `content_hash` under a format the peer does not run is `400 unsupported_content_hash_format`** at any
+  width; one that does not decode is `400 invalid_request`.
+- **From the `0.8.3.26` close-out:** one authorization code list (§5.2a); `system/connection` lives as long as its
+  session; exactly one session proof; `audience` required with `author`; `minted_under` replaces the mint rule's `parent`, and
+  a presented capability carrying it is refused; a compiled own handler with an empty scope receives no grant;
+  `session_layer` is in the core profile.
+- **Also changed at this revision, listed here so a build against `0.8.3.26` can find them:**
+  - §4.4, §6.2: a token minted under a dead policy entry carries `ttl_ms` and is no longer capped by the entry's
+    `expires_at`.
+  - §6.8, §6.1, §6.5: a compiled handler the peer installs with an empty grant scope and no grant is dispatched
+    with no authority (was `403 permission_denied`). One with no body and no grant answers `501` (was `403`).
+    `0.8.3.29` narrows this to an empty grant scope.
+  - §4.0 *Close* (2): after sending `CLOSE`, a peer still delivers responses to its own requests.
+  - §3.2, §4.2b item 8, §6.11: `request_id` is unique **and unpredictable**. A per-connection counter is not
+    enough for `once`.
+  - §3.13: `"udp"` is dropped from `protocol`.
+  - §4.10 (g): the pre-establishment byte bound counts the binding's own exchange (for `tls13`, the certificate
+    flight).
+  - §4.7 row 2: an unimplemented connect operation before establishment ends the session with no frame (was
+    `501` in any state). `501` is answered on an established session only.
+  - §6.12: a response that fails §3.3's tests is discarded, and the request ends as `recv_timeout` if nothing
+    valid arrives (was `502 protocol_error`). `protocol_error` remains only for a response §3.3 accepts that is
+    malformed.
+
+### Changed — a connection is one mutually authenticated, encrypted session, and every status is declared (0.8.3.26)
+
+`PROPOSAL-POST-0.8.3.25-A-CONNECTION-IS-ONE-MUTUALLY-AUTHENTICATED-ENCRYPTED-SESSION-AND-EVERY-STATUS-IS-DECLARED`
+(revision 15). With `ENTITY-CBOR-ENCODING` 1.13 and `ENTITY-NATIVE-TYPE-SYSTEM` 4.7. **A wire break:** a peer
+at this revision and one before cannot connect.
+
+- **§1.12 — the threat model.** Six adversaries, ten security properties, what is not provided, and the rule
+  that a specification relying on a property cites its row.
+- **§4.0, §4.1, §4.6, §4.7 — every connection is a hybrid post-quantum Noise session**
+  (`Noise_NNhfs_25519+MLKEM768_ChaChaPoly_SHA256`); nothing crosses in the clear. Each peer proves its key
+  over the session's handshake hash, the responder first; one round trip to an authenticated session. The
+  nonce, `invalid_nonce`, `connection_sequence_error`, leg 3 and `hello` as an exchange are removed;
+  `encryption` and `compression` are removed from negotiation.
+- **§4.2a — a session carries only frames its peer authored** (`401 not_session_author`); **§3.2 — a request
+  names its `audience`.** The session is symmetric; which end dialed confers no authority.
+- **§4.4 — `connect:renew`** delivers the granter's current grant on a live session; a handshake mint's
+  lifetime is its policy entry's.
+- **§5.1 — revocation is checked at every link**, and markers are the only revocation authority;
+  `supports_revocation` is removed.
+- **§5.5 — one validity predicate** on the verifier's clock with a declared skew; `403 capability_expired`
+  and `403 capability_not_yet_valid` are their own codes; a delegate cannot choose its own lifetime.
+- **§2.10, §5.6, §5.7 — a restriction a verifier does not understand denies.** Handlers declare
+  `constraint_keys`.
+- **§6.2 — what a peer mints because a caller asked is bounded by the caller's token** in scope, time and
+  revocation; **no handler receives a grant it did not declare** (the default self-grant is deleted); an
+  expired configured entry still suppresses `default`; `unregister` never removes a marker or a signature;
+  `revoke` writes only the marker and is refused `403 capability_denied`.
+- **§6.5 — carrying persists nothing;** a signature binds only after it verifies.
+- **§7.3 — an identity key signs only what its holder decided;** one encoding per varint.
+- **§3.3 — the status table is complete:** 202, 303, 413, 502 and 507 gain rows.
+- **§9.5 — the core type floor is 54 types** (`system/protocol/connect/session-proof`).
+
 ### Fixed — the address is read before the signature in every state, and an identity key is always the floor (0.8.3.25)
 
 `PROPOSAL-POST-0.8.3.24-THE-ADDRESS-IS-READ-BEFORE-THE-SIGNATURE-IN-EVERY-STATE-AND-AN-IDENTITY-KEY-IS-ALWAYS-THE-FLOOR`

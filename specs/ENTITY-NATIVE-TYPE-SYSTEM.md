@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.6
+**Version**: 4.9
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -121,7 +121,7 @@ Value constraints are defined by the type extension (EXTENSION-TYPE.md). The typ
 
 ### 2.4 Open Types by Default
 
-Entities MAY contain fields not defined in the type. Unknown fields MUST be preserved. This enables forward compatibility with newer entity versions. Implementations MUST NOT reject entities solely because they contain unknown fields, unless operating in strict mode.
+Entities MAY contain fields not defined in the type. Unknown fields MUST be preserved. This enables forward compatibility with newer entity versions. Implementations MUST NOT reject entities solely because they contain unknown fields, unless operating in strict mode. The fields this governs are those in `data`; a frame's envelope is closed: `ENTITY-CORE-PROTOCOL.md` §3.1.
 
 **`ENTITY-CORE-PROTOCOL.md` §2.10 states the open-type rule and its rationale.**
 **`ENTITY-CBOR-ENCODING.md` §5.4 is the canonical home of the preservation contract itself.**
@@ -646,7 +646,6 @@ A type with fields and no `extends` (or extending another structured type). This
   "name": "system/protocol/connect/hello",
   "fields": {
     "peer_id":   {"type_ref": "system/peer-id"},
-    "nonce":     {"type_ref": "primitive/bytes"},
     "protocols": {"array_of": {"type_ref": "primitive/string"}},
     "timestamp": {"type_ref": "primitive/uint"}
   }
@@ -1058,6 +1057,8 @@ An envelope bundles a root entity with related entities for transmission.
 
 The `root` field contains the primary entity. The `included` map contains supporting entities keyed by content hash. See ENTITY-CORE-PROTOCOL.md §3.1 for envelope semantics.
 
+A frame's envelope is closed: `ENTITY-CORE-PROTOCOL.md` §3.1.
+
 ---
 
 ## 9. Protocol Types
@@ -1080,7 +1081,7 @@ The protocol envelope extends `core/envelope` for protocol messages. The type ex
 
 ### 9.2 system/protocol/connect/hello
 
-Connection initiation message. Exchanges peer identity, nonce challenge, and protocol capabilities.
+The responder's declaration, the root of its first frame on a session (ENTITY-CORE-PROTOCOL.md §4.1, §4.4).
 
 ```cbor
 {
@@ -1089,13 +1090,12 @@ Connection initiation message. Exchanges peer identity, nonce challenge, and pro
     "name": "system/protocol/connect/hello",
     "fields": {
       "peer_id":      {"type_ref": "system/peer-id"},
-      "nonce":        {"type_ref": "primitive/bytes"},
       "protocols":    {"array_of": {"type_ref": "primitive/string"}},
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "compression":  {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "encryption":   {"array_of": {"type_ref": "primitive/string"}, "optional": true}
+      "skew_ms":      {"type_ref": "primitive/uint", "optional": true},
+      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -1104,17 +1104,16 @@ Connection initiation message. Exchanges peer identity, nonce challenge, and pro
 | Field | Description |
 |-------|-------------|
 | `peer_id` | Sender's peer ID (base58-encoded) |
-| `nonce` | 32 random bytes for challenge |
 | `protocols` | Supported protocol versions (e.g., `["entity-core/1.0"]`) |
 | `timestamp` | Milliseconds since Unix epoch |
 | `hash_formats` | Supported hash formats; defaults to `["ecfv1-sha256"]` if absent |
 | `key_types` | Supported signature key types; defaults to `["ed25519"]` if absent |
-| `compression` | Supported compression algorithms; absent = none |
-| `encryption` | Supported encryption algorithms; absent = none |
+| `skew_ms` | The responder's declared clock skew `S` (ENTITY-CORE-PROTOCOL.md §5.5) |
+| `once_max_ms` | Present when the peer offers `once`: the longest lifetime it accepts for a `once` request, in ms (ENTITY-CORE-PROTOCOL.md §4.2b) |
 
 ### 9.3 system/protocol/connect/authenticate
 
-Identity proof. The signature is a separate `system/signature` entity found via target-matching in the envelope (see ENTITY-CORE-PROTOCOL.md §4.6).
+The initiator's identity and declarations. Its `session-proof` and the signature over it are carried in `included` (ENTITY-CORE-PROTOCOL.md §4.6).
 
 ```cbor
 {
@@ -1122,10 +1121,15 @@ Identity proof. The signature is a separate `system/signature` entity found via 
   "data": {
     "name": "system/protocol/connect/authenticate",
     "fields": {
-      "peer_id":    {"type_ref": "system/peer-id"},
-      "public_key": {"type_ref": "primitive/bytes"},
-      "key_type":   {"type_ref": "primitive/string"},
-      "nonce":      {"type_ref": "primitive/bytes"}
+      "peer_id":      {"type_ref": "system/peer-id"},
+      "public_key":   {"type_ref": "primitive/bytes"},
+      "key_type":     {"type_ref": "primitive/string"},
+      "protocols":    {"array_of": {"type_ref": "primitive/string"}},
+      "timestamp":    {"type_ref": "primitive/uint"},
+      "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
+      "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
+      "grant":        {"type_ref": "system/capability/grant", "optional": true},
+      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -1135,10 +1139,11 @@ Identity proof. The signature is a separate `system/signature` entity found via 
 |-------|-------------|
 | `peer_id` | Sender's peer ID |
 | `public_key` | Raw Ed25519 public key (32 bytes) |
-| `key_type` | Key algorithm, always `"ed25519"` |
-| `nonce` | The other peer's nonce (echoed back) |
+| `key_type` | Key algorithm (ENTITY-CORE-PROTOCOL.md §1.5) |
+| `protocols`, `timestamp`, `hash_formats`, `key_types`, `once_max_ms` | The initiator's declarations, as in `hello` |
+| `grant` | The initiator's capability for the responder (ENTITY-CORE-PROTOCOL.md §4.4) |
 
-The signature is found by scanning the envelope's `included` map for a `system/signature` entity where `data.target` equals the authenticate entity's content hash. See ENTITY-CORE-PROTOCOL.md §4.6 for the full connection sequence.
+**`system/protocol/connect/session-proof`** — `role` (`primitive/string`, `"initiator"` or `"responder"`), `peer_id` (`system/peer-id`, the signer's own), `binding` (`primitive/bytes`, the channel's binding value), `channel` (`primitive/string`, the registered name of the channel binding the session runs on) and `declarations` (`system/hash`, the content hash of the declaration the proof is sent with). Each peer signs its own proof; the signature is found by scanning `included` for a `system/signature` whose `data.target` is the proof's content hash. See ENTITY-CORE-PROTOCOL.md §4.0, §4.0a and §4.6 for the full connection sequence.
 
 ### 9.4 system/protocol/execute
 
@@ -1154,11 +1159,14 @@ Universal operation request. Dispatched to handlers by path.
       "uri":        {"type_ref": "system/tree/path"},
       "operation":  {"type_ref": "primitive/string"},
       "resource":   {"type_ref": "system/protocol/resource-target", "optional": true},
-      "params":     {"type_ref": "primitive/any"},
+      "params":     {"type_ref": "core/entity"},
       "bounds":     {"type_ref": "system/bounds", "optional": true},
       "deliver_to": {"type_ref": "system/delivery-spec", "optional": true},
       "author":     {"type_ref": "system/hash", "optional": true},
-      "capability": {"type_ref": "system/hash", "optional": true}
+      "capability": {"type_ref": "system/hash", "optional": true},
+      "audience":   {"type_ref": "system/peer-id", "optional": true},
+      "expires_at": {"type_ref": "primitive/uint", "optional": true},
+      "once":       {"type_ref": "primitive/bool", "optional": true}
     }
   }
 }
@@ -1166,15 +1174,18 @@ Universal operation request. Dispatched to handlers by path.
 
 | Field | Description |
 |-------|-------------|
-| `request_id` | Unique identifier for request/response correlation |
+| `request_id` | Chosen by the author; routes a response on a session (ENTITY-CORE-PROTOCOL.md §3.2) |
 | `uri` | Target entity URI — handler routing address |
 | `operation` | Operation to perform (e.g., `"get"`, `"put"`, `"validate"`) |
 | `resource` | Resource target scope — `{targets, exclude}` checked against grant `resources` at dispatch (optional) |
-| `params` | Operation-specific parameters |
+| `params` | Operation-specific parameters: an entity whose type is the operation's `input_type` (ENTITY-CORE-PROTOCOL.md §3.2) |
 | `bounds` | Resource bounds for the request (optional) |
 | `deliver_to` | Delivery spec for async result delivery (optional) |
 | `author` | Hash of requester's identity entity |
 | `capability` | Hash of capability token authorizing the operation |
+| `audience` | The peer the request is for; required on every EXECUTE that carries `author` (ENTITY-CORE-PROTOCOL.md §3.2) |
+| `expires_at` | The author's deadline, ms since the epoch; required on an unprotected request and with `once` (ENTITY-CORE-PROTOCOL.md §3.2, §4.2a) |
+| `once` | The author asks for at-most-once execution at the audience; `false` is the same as absent (ENTITY-CORE-PROTOCOL.md §4.2b) |
 
 When `resource` is present, the dispatcher performs full scope checking against `grant.resources` before handler dispatch — the effective target scope (targets minus caller excludes) must fit within the effective grant scope (includes minus grant excludes). All four grant dimensions (handler, operation, peer, resource) are verified at dispatch. When absent, resource authorization is deferred to the handler. See `system/protocol/resource-target` (§9.4a) for the type definition.
 
@@ -1216,7 +1227,9 @@ Result of an EXECUTE request.
     "fields": {
       "request_id": {"type_ref": "primitive/string"},
       "status":     {"type_ref": "primitive/uint"},
-      "result":     {"type_ref": "primitive/any"}
+      "result":     {"type_ref": "core/entity"},
+      "budget_consumed": {"type_ref": "primitive/uint", "optional": true},
+      "request":    {"type_ref": "system/hash", "optional": true}
     }
   }
 }
@@ -1226,7 +1239,9 @@ Result of an EXECUTE request.
 |-------|-------------|
 | `request_id` | Correlates to the originating EXECUTE |
 | `status` | HTTP-style status code (200, 400, 403, 404, 500) |
-| `result` | Operation result or error details |
+| `result` | Operation result or error details, as an entity (ENTITY-CORE-PROTOCOL.md §3.3) |
+| `budget_consumed` | Operations consumed during this EXECUTE's processing; optional metadata for cross-peer budget accounting, absent meaning each peer enforces its budget independently (ENTITY-CORE-PROTOCOL.md §3.3) |
+| `request` | The name of the request envelope answered; absent when the responder cannot establish one. Every response is signed by its responder (ENTITY-CORE-PROTOCOL.md §3.3) |
 
 ### 9.6 system/protocol/error
 
@@ -1377,6 +1392,7 @@ Defines the permissions granted to a peer. All references use `system/hash` fiel
       "granter":            {"type_ref": "system/hash"},
       "grantee":            {"type_ref": "system/hash"},
       "parent":             {"type_ref": "system/hash", "optional": true},
+      "minted_under":       {"type_ref": "system/hash", "optional": true},
       "created_at":         {"type_ref": "primitive/uint"},
       "expires_at":         {"type_ref": "primitive/uint", "optional": true},
       "not_before":         {"type_ref": "primitive/uint", "optional": true},
@@ -1393,6 +1409,7 @@ Defines the permissions granted to a peer. All references use `system/hash` fiel
 | `granter` | Hash of granter's identity entity |
 | `grantee` | Hash of grantee's identity entity |
 | `parent` | Hash of parent capability for delegation chains (absent for root capabilities) |
+| `minted_under` | Hash of the presented capability a grant was minted under at a caller's request (ENTITY-CORE-PROTOCOL.md §6.2 *Mints at a caller's request*, rule 3). Not a chain link; a presented capability any link of whose chain carries it is refused (ENTITY-CORE-PROTOCOL.md §5.2) |
 | `created_at` | Creation timestamp (ms since epoch) |
 | `expires_at` | Expiration timestamp (ms); absent = no expiry |
 | `not_before` | Valid-from timestamp (ms); absent = immediate |
@@ -1590,6 +1607,9 @@ Resource bounds for request processing. Controls traversal depth and resource co
       "ttl":      {"type_ref": "primitive/uint", "optional": true},
       "budget":   {"type_ref": "primitive/uint", "optional": true},
       "chain_id": {"type_ref": "primitive/string", "optional": true},
+      "parent_chain_id": {"type_ref": "primitive/string", "optional": true},
+      "cascade_depth":   {"type_ref": "primitive/uint", "optional": true},
+      "chain_depth":     {"type_ref": "primitive/uint", "optional": true},
       "visited":  {"array_of": {"type_ref": "system/tree/path"}, "optional": true}
     }
   }
@@ -1601,6 +1621,9 @@ Resource bounds for request processing. Controls traversal depth and resource co
 | `ttl` | Hops remaining (decremented at each forwarding peer) |
 | `budget` | Work units remaining (decremented by handler processing) |
 | `chain_id` | Correlation identifier for distributed request tracing |
+| `parent_chain_id` | The parent chain's `chain_id`, set when a continuation dispatches a new sub-chain; absent for a root chain |
+| `cascade_depth` | Current cascade depth in the emit pathway; inherited across peer boundaries, not reset to 0 |
+| `chain_depth` | Causal continuation-advancement depth; inherited across peer boundaries and incremented per causal advancement |
 | `visited` | URIs visited during request processing (cycle detection) |
 
 ### 10.7 system/delivery-spec
@@ -2232,27 +2255,46 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
     "name": "system/protocol/connect/hello",
     "fields": {
       "peer_id":      {"type_ref": "system/peer-id"},
-      "nonce":        {"type_ref": "primitive/bytes"},
       "protocols":    {"array_of": {"type_ref": "primitive/string"}},
       "timestamp":    {"type_ref": "primitive/uint"},
       "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
       "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "compression":  {"array_of": {"type_ref": "primitive/string"}, "optional": true},
-      "encryption":   {"array_of": {"type_ref": "primitive/string"}, "optional": true}
+      "skew_ms":      {"type_ref": "primitive/uint", "optional": true},
+      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
 
-; system/protocol/connect/authenticate (signature via target-matching in envelope)
+; system/protocol/connect/session-proof (signature via target-matching in included)
+{
+  "type": "system/type",
+  "data": {
+    "name": "system/protocol/connect/session-proof",
+    "fields": {
+      "role":         {"type_ref": "primitive/string"},
+      "peer_id":      {"type_ref": "system/peer-id"},
+      "binding":      {"type_ref": "primitive/bytes"},
+      "channel":      {"type_ref": "primitive/string"},
+      "declarations": {"type_ref": "system/hash"}
+    }
+  }
+}
+
+; system/protocol/connect/authenticate (its session-proof is carried in included)
 {
   "type": "system/type",
   "data": {
     "name": "system/protocol/connect/authenticate",
     "fields": {
-      "peer_id":    {"type_ref": "system/peer-id"},
-      "public_key": {"type_ref": "primitive/bytes"},
-      "key_type":   {"type_ref": "primitive/string"},
-      "nonce":      {"type_ref": "primitive/bytes"}
+      "peer_id":      {"type_ref": "system/peer-id"},
+      "public_key":   {"type_ref": "primitive/bytes"},
+      "key_type":     {"type_ref": "primitive/string"},
+      "protocols":    {"array_of": {"type_ref": "primitive/string"}},
+      "timestamp":    {"type_ref": "primitive/uint"},
+      "hash_formats": {"array_of": {"type_ref": "primitive/string"}, "optional": true},
+      "key_types":    {"array_of": {"type_ref": "primitive/string"}, "optional": true},
+      "grant":        {"type_ref": "system/capability/grant", "optional": true},
+      "once_max_ms":  {"type_ref": "primitive/uint", "optional": true}
     }
   }
 }
@@ -2279,11 +2321,14 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "uri":        {"type_ref": "system/tree/path"},
       "operation":  {"type_ref": "primitive/string"},
       "resource":   {"type_ref": "system/protocol/resource-target", "optional": true},
-      "params":     {"type_ref": "primitive/any"},
+      "params":     {"type_ref": "core/entity"},
       "bounds":     {"type_ref": "system/bounds", "optional": true},
       "deliver_to": {"type_ref": "system/delivery-spec", "optional": true},
       "author":     {"type_ref": "system/hash", "optional": true},
-      "capability": {"type_ref": "system/hash", "optional": true}
+      "capability": {"type_ref": "system/hash", "optional": true},
+      "audience":   {"type_ref": "system/peer-id", "optional": true},
+      "expires_at": {"type_ref": "primitive/uint", "optional": true},
+      "once":       {"type_ref": "primitive/bool", "optional": true}
     }
   }
 }
@@ -2296,7 +2341,9 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
     "fields": {
       "request_id": {"type_ref": "primitive/string"},
       "status":     {"type_ref": "primitive/uint"},
-      "result":     {"type_ref": "primitive/any"}
+      "result":     {"type_ref": "core/entity"},
+      "budget_consumed": {"type_ref": "primitive/uint", "optional": true},
+      "request":    {"type_ref": "system/hash", "optional": true}
     }
   }
 }
@@ -2388,6 +2435,7 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "granter":            {"type_ref": "system/hash"},
       "grantee":            {"type_ref": "system/hash"},
       "parent":             {"type_ref": "system/hash", "optional": true},
+      "minted_under":       {"type_ref": "system/hash", "optional": true},
       "created_at":         {"type_ref": "primitive/uint"},
       "expires_at":         {"type_ref": "primitive/uint", "optional": true},
       "not_before":         {"type_ref": "primitive/uint", "optional": true},
@@ -2476,6 +2524,9 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
       "ttl":      {"type_ref": "primitive/uint", "optional": true},
       "budget":   {"type_ref": "primitive/uint", "optional": true},
       "chain_id": {"type_ref": "primitive/string", "optional": true},
+      "parent_chain_id": {"type_ref": "primitive/string", "optional": true},
+      "cascade_depth":   {"type_ref": "primitive/uint", "optional": true},
+      "chain_depth":     {"type_ref": "primitive/uint", "optional": true},
       "visited":  {"array_of": {"type_ref": "system/tree/path"}, "optional": true}
     }
   }
@@ -2600,7 +2651,6 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "nonce": "dGVzdG5vbmNl",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000
   }
@@ -2612,7 +2662,6 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "nonce": "dGVzdG5vbmNl",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000,
     "hash_formats": ["ecfv1-sha256", "ecfv1-blake3"]
@@ -2625,7 +2674,6 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "nonce": "dGVzdG5vbmNl",
     "protocols": ["entity-core/1.0"],
     "timestamp": 1737900000000,
     "future_field": "some_value"
@@ -2637,23 +2685,21 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
 ### C.2 Invalid Entities
 
 ```cbor
-; Missing required field (nonce absent)
+; Missing required field (timestamp absent)
 {
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "protocols": ["entity-core/1.0"],
-    "timestamp": 1737900000000
+    "protocols": ["entity-core/1.0"]
   }
 }
-; Expected: INVALID ("Missing required field: nonce")
+; Expected: INVALID ("Missing required field: timestamp")
 
 ; Wrong type for field (timestamp is string, expected uint)
 {
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "nonce": "dGVzdG5vbmNl",
     "protocols": ["entity-core/1.0"],
     "timestamp": "1737900000000"
   }
@@ -2665,7 +2711,6 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
   "type": "system/protocol/connect/hello",
   "data": {
     "peer_id": "2KZFB3QwX7nM...",
-    "nonce": "dGVzdG5vbmNl",
     "protocols": "entity-core/1.0",
     "timestamp": 1737900000000
   }
@@ -2682,9 +2727,8 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
   "data": {
     "root": {
       "type": "system/protocol/connect/hello",
-      "data": {"peer_id": "...", "nonce": "...", "protocols": ["entity-core/1.0"], "timestamp": 0}
-    },
-    "included": {}
+      "data": {"peer_id": "...", "protocols": ["entity-core/1.0"], "timestamp": 0}
+    }
   }
 }
 ; Expected: VALID (root type matches "system/*")
@@ -2696,8 +2740,7 @@ Complete protocol and supporting type definitions in CBOR diagnostic notation. T
     "root": {
       "type": "content/blob",
       "data": {"content": h'DEADBEEF'}
-    },
-    "included": {}
+    }
   }
 }
 ; Expected: INVALID ("root: type content/blob does not match pattern system/*")

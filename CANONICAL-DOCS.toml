@@ -45,6 +45,24 @@ title = "Entity-Native Type System Specification"
 blurb = "This specification defines the entity-native type system for the Entity Core Protocol."
 group = "Protocol specs"
 
+[[doc]]
+path  = "specs/channels/ENTITY-CHANNEL-ECS.md"
+title = "Entity Channel Binding — ecs"
+blurb = "The channel binding every peer implements: a hybrid post-quantum Noise key exchange and ChaCha20-Poly1305 transport messages, providing the core's channel contract."
+group = "Protocol specs"
+
+[[doc]]
+path  = "specs/channels/ENTITY-CHANNEL-TLS13.md"
+title = "Entity Channel Binding — tls13"
+blurb = "An optional channel binding over TLS 1.3 with a hybrid post-quantum group, whose binding value is the RFC 9266 exporter."
+group = "Protocol specs"
+
+[[doc]]
+path  = "specs/channels/ENTITY-CHANNEL-PLAIN.md"
+title = "Entity Channel Binding — plain"
+blurb = "An optional channel binding with no protection of its own: a fresh binding value and length-delimited messages, chosen only by name."
+group = "Protocol specs"
+
 # ── Reference ─────────────────────────────────────────────────────────────────
 # `specs/ENTITY-CORE-MACHINE-SPEC.md` was declared here until 2026-08-31. **RETIRED** and moved to
 # `docs/archive/`. It was a *derived* document (SPECIFICATION-FORMAT §8.4.3) restating the real
@@ -103,6 +121,18 @@ group = "Test vectors"
 # ships whether or not anybody declared it. Undeclared-and-published is the shape
 # that leaves no trace in a diff — declaring it is how the decision becomes visible,
 # not how the file gets shipped.
+[[doc]]
+path  = "specs/test-vectors/channel-bindings/README.md"
+title = "Channel Binding Conformance Vectors"
+blurb = "Known-answer vectors for the tls13 and plain channel bindings: fixed inputs and the binding value and session proof a conformant stack computes."
+group = "Test vectors"
+
+[[doc]]
+path  = "specs/test-vectors/channel-bindings/CHANGELOG.md"
+title = "Channel Binding Conformance Corpus — Changelog"
+blurb = "What changed in the channel-binding vector corpus, when, and the sha256 of each artifact."
+group = "Test vectors"
+
 [[doc]]
 path  = "specs/test-vectors/ecf-conformance/CHANGELOG.md"
 title = "ECF Conformance Corpus — Changelog"

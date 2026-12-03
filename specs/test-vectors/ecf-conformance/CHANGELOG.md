@@ -13,6 +13,24 @@ is corrected in place and the correction is recorded here.
 
 ---
 
+## 2026-10-18 — `envelope_name` rows are added beside the corpus, with `ENTITY-CORE-PROTOCOL` `0.8.3.29`
+
+**New artifacts, beside `conformance-vectors.cbor`; that file has not moved.**
+
+| artifact | sha256 |
+|---|---|
+| `envelope-name-vectors.cbor` | `346f33526860339a78f4fa45530ae4218205d983f8138c1404c64863a1d3ea90` |
+| `envelope-name-vectors.diag` | `9eda4f6b46a8ad4f6659a9e4ba53a92b077e71aef91df626a18e03b69627fd49` |
+
+Three rows of kind `envelope_name`, for the envelope's name (`ENTITY-CBOR-ENCODING.md` §5.3;
+`ENTITY-CORE-PROTOCOL.md` §3.3's `request`). From `input`, compute `root_hash`, `included_keys` in §4.1 order, the
+`preimage` and the `name`. Each must equal. The rows cover a root with two entries, the same entries written in the
+other order (the same name), and a root alone (a one-element array). They were generated from the definitions with no
+CBOR library, and checked by decoding with an independent one. The `.cbor` is the artifact to cite. Cite these rows
+as `(spec-version, ecf-conformance, envelope-name-vectors.cbor sha256)`.
+
+---
+
 ## 2026-10-02 — ⛔ `peer_id.1` and `peer_id.2` encode a form that is no longer a peer-id, and the correction is OWED, not landed
 
 **The artifact has NOT moved.** `ENTITY-CORE-PROTOCOL` **0.8.3.21** removed §1.5's wire-acceptance
@@ -45,7 +63,7 @@ nobody reads that digest as still-blessed on the `signature` category.**
 
 `ENTITY-CORE-PROTOCOL` **0.8.2.26** ruled what a signature signs: **the target entity's full
 `content_hash`** — `varint(format_code) ‖ SHA256(ECF({type, data}))`, 33 bytes under ECFv1-SHA-256 —
-and §7.3 is its single normative home. `ENTITY-CBOR-ENCODING` Appendix E's `signature` category was
+and `ENTITY-CORE-PROTOCOL` §7.3 is its single normative home. `ENTITY-CBOR-ENCODING` Appendix E's `signature` category was
 corrected in the same revision.
 
 **The three landed vectors sign `ECF({type, data})` instead** — the message one SHA-256 and one prefix
