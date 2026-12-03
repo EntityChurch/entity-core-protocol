@@ -9,6 +9,23 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Added — a negotiated value that bears on security is signed before it is specified (0.8.3.9)
+
+§4.5: the `authenticate` signature covers none of the negotiated values, which is harmless only while
+none bears on confidentiality or integrity. A future field that does — frame encryption first among
+them — MUST be bound into the §4.6 signature before it is specified. No implementation changes today.
+§9.3's two new MAY rows (0.8.3.8) now name §1.2 as their home.
+
+### Changed — a reserved format or key-type code is held, not allocated (0.8.3.8)
+
+The `Status` column of §1.2's `content_hash_format` table and §1.5's `key_type` table now has stated
+force: Production MUST be supported; Validated and Allocated MAY be; a **Reserved** code MUST NOT be
+emitted and MUST be refused with the table's unsupported code; the Experimental range is
+deployment-local. §9.3's MAY list is the Validated and Allocated rows. §8.1/§8.2 say Production.
+
+- **Can break an existing implementation:** a peer that accepted a reserved code (for example
+  `0x02`, SHA-512) now refuses it.
+
 ### Fixed — the authorization-path code set says what `permission_denied` is not (0.8.3.7)
 
 No rule changes. §3.3's authorization-path discipline closes the set of codes for a §5.2 DENY of the caller; it now says `permission_denied`, defined at 0.8.3.6 for the handler's own grant, is not on that path and not a member of that set.

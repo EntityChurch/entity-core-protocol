@@ -1,6 +1,6 @@
 # Entity Core Protocol — Normative Specification
 
-**Version**: 0.8.3.7
+**Version**: 0.8.3.9
 
 **Status**: Active
 **Supersedes**: ENTITY-CORE-PROTOCOL-V4.md
@@ -110,6 +110,14 @@ A `system/hash` is a flat byte string. The leading bytes encode the format (enco
 | 0xF0–0xFD | — | — | — | Experimental range |
 | 0xFE | — | — | — | Reserved (mirror of `key_type` experimental slot if needed) |
 | 0xFF | — | — | — | Reserved for protocol use — DO NOT allocate as a `content_hash_format` (varint expansion, §1.5) |
+
+**The `Status` column has normative force — this paragraph is its single home, for this table and §1.5's `key_type` table `[MUST]` (0.8.3.8).**
+
+- **Production** — every peer MUST support it (§9.1).
+- **Validated** — allocated, with cross-implementation byte equality established. A peer MAY support it.
+- **Allocated; validation deferred** — allocated: the algorithm is final, cross-implementation agreement is not yet established. A peer MAY support it, and a peer without support is conformant.
+- **Reserved** — **held, not allocated**: an algorithm may be earmarked for the code, and the earmark may be withdrawn. A peer **MUST NOT** emit a reserved code and **MUST** refuse one it receives with the table's unsupported code — `400 unsupported_content_hash_format` here, `400 unsupported_key_type` in §1.5. The format code is part of the address (below), so content minted under a code whose assignment is not final carries a permanent name with no fixed meaning, and every other peer must read that name.
+- **Experimental range** — deployment-local: a peer MAY use it by local agreement and MAY refuse it.
 
 Format codes are encoded as multicodec-style LEB128 varints (per §7.3): codes 0–127 encode as a single byte (no continuation bit), codes ≥128 extend to 2+ bytes (continuation bit set on each non-final byte). The currently allocated codes (`0x00`–`0x09`) all fall in the single-byte range; the on-wire encoding is byte-for-byte identical to a 1-byte fixed-width field. Future code allocations beyond 0x7F naturally extend to 2-byte varints without a wire-format break for existing values.
 
@@ -430,7 +438,7 @@ PeerID := Base58(varint(key_type) || varint(hash_type) || digest)
 
 `key_type` and `hash_type` are encoded as multicodec-style LEB128 varints (per §7.3). Codes 0–127 encode as a single byte (no continuation bit set); codes ≥128 extend to 2+ bytes naturally. The currently allocated `key_type` codes all fall in the single-byte range (e.g., Ed25519 = `0x01`); `hash_type` values likewise (identity-multihash = `0x00`, SHA-256-form = `0x01`). On-wire encoding is byte-for-byte identical to a 1-byte fixed-width field for these values. Future code allocations beyond `0x7F` extend to 2-byte varints without a wire-format break for existing values.
 
-**Canonical form per `key_type` (v7.65 v1 contract, v7.66 extended, v7.67 seed table).** For each allocated `key_type`, exactly one `hash_type` is declared canonical. Wire `peer_id`s in tree-path segments and operational use MUST use canonical form. Declared allocations:
+**Canonical form per `key_type` (v7.65 v1 contract, v7.66 extended, v7.67 seed table).** For each allocated `key_type`, exactly one `hash_type` is declared canonical. Wire `peer_id`s in tree-path segments and operational use MUST use canonical form. Declared canonical forms — for allocated codes, and fixed in advance for reserved ones so that allocation needs no second decision (a reserved code is still not usable; §1.2):
 
 | `key_type` | Algorithm | Canonical `hash_type` | Pubkey | Rationale |
 |---|---|---|---|---|
@@ -468,7 +476,7 @@ Future `key_type` allocations SHALL declare canonical `hash_type` at allocation 
 | 0xFE | experimental-test | Path-exercise stub (v7.66 §4; no sign/verify) |
 | 0xFF | — | Reserved for protocol use — DO NOT allocate as a `key_type` (varint expansion, §1.2) |
 
-Impls receiving a `key_type` they do not support MUST return `400 unsupported_key_type` (§4.7); for `0xFE` (or any other experimental allocation), refusal is conformant — only impls participating in the conformance suite agility-validation path implement `0xFE`.
+Impls receiving a `key_type` they do not support MUST return `400 unsupported_key_type` (§4.7) — and a **Reserved** `key_type` is one no peer supports (§1.2's `Status` force, which governs this table too); for `0xFE` (or any other experimental allocation), refusal is conformant — only impls participating in the conformance suite agility-validation path implement `0xFE`.
 
 **Two-layer `key_type` surface (v7.66 errata pin).** `key_type` appears on two structurally distinct surfaces and the two SHALL NOT be conflated:
 
@@ -1896,6 +1904,8 @@ Two negotiation shapes apply, because the fields differ in whether they are **id
 - **Accept-set** (`key_types`). A `key_type` **is** identity-bound: each peer signs with the fixed key its identity holds and cannot adopt another. `key_types` therefore advertises the set of `key_type`s a peer can **verify**, not a value to be collapsed to one. The negotiation requirement is **mutual verifiability**: each peer's own identity `key_type` MUST appear in the other peer's advertised `key_types` set. If either peer's own `key_type` is absent from the other's set, the responder MUST reject with `400 unsupported_key_type` (the unsupported-`key_type` reject point below). There is no single "connection `key_type`"; each peer authors and signs under its own. The responder-side gate (own `key_type` ∈ initiator's set) is the MUST. The *symmetric* earliest-reject guarantee — that an incompatibility is caught at hello rather than at `authenticate` (§4.6) — rests on both peers advertising their **full** accept-set; a peer SHOULD advertise every `key_type` it can verify. A peer that deliberately advertises a narrowed set MAY cause an otherwise-compatible counterparty to reject later at `authenticate` rather than at hello — a conformant but non-canonical reject point.
 
 "Single active value" and "accept-set" are normative terms: every negotiated hello field is one or the other. A field is an accept-set iff it is identity-bound (tied to a fixed property of the peer's keypair that cannot be chosen per-connection); otherwise it is a single active value. Future negotiation fields MUST be classified accordingly.
+
+**A negotiated value that bears on security is signed before it is specified `[MUST]` (0.8.3.9).** §4.6's `authenticate` signs `{peer_id, public_key, key_type, nonce}` and none of the values negotiated here, so a party on the path can rewrite either hello's lists undetected. That is harmless only while no negotiated field bears on the connection's confidentiality or integrity — every value either peer advertises is one it accepts. **A negotiated field whose selected value does bear on them — a frame-encryption selection, or any value whose downgrade weakens the connection — MUST NOT be specified until the value selected is bound into the §4.6 `authenticate` signature**, with a conformance check that a list stripped of its strong value in transit fails `authenticate`. The `encryption` field above names a slot; no mechanism is specified, and none may be without this binding.
 
 **Unsupported `key_type` canonical reject point (v7.66 closeout clarification).** Hello negotiation is the canonical earliest reject point for an unsupported `key_type`: when `key_types` intersection is empty, the responder MUST return `400 unsupported_key_type` (per §4.7) at the hello step. Implementations MAY ALSO reject an unsupported `key_type` later in the handshake (at `authenticate`, on `peer_id` decode, or on first wire `system/peer` entity received) AS A FALLBACK or DEFENSE-IN-DEPTH; rejecting at multiple surfaces is conformant. The v7.66 `AGILITY-UNKNOWN-1` conformance vector is satisfied if `400 unsupported_key_type` is emitted at any handshake surface, for a hello that is acceptable in every other dimension — its `protocols` intersecting (§4.7 refusal order, 0.8.3.5); hello-time reject is the canonical guidance for new implementations (matches Rust's choice; simplifies cross-impl conformance reasoning; aligns with the §4.5 negotiation contract).
 
@@ -4858,7 +4868,7 @@ Quick reference for the active tier; the full allocation + canonical-form seed t
 
 | Value | Algorithm | String | Key Size | Signature Size | Status |
 |-------|-----------|--------|----------|----------------|--------|
-| 0x01 | Ed25519 | `"ed25519"` | 32 bytes | 64 bytes | **Required** |
+| 0x01 | Ed25519 | `"ed25519"` | 32 bytes | 64 bytes | **Production** |
 | 0x02 | Ed448 | `"ed448"` | 57 bytes | 114 bytes | **Validated** (v7.67 Phase 1) |
 | 0x03 | ML-DSA-65 | `"ml-dsa-65"` | 1952 bytes | 3309 bytes | Allocated; validation deferred (Phase 3b) |
 
@@ -4868,7 +4878,7 @@ Quick reference for the active tier; the full allocation seed table is authorita
 
 | Value | Algorithm | Digest Size | Hello String | Status |
 |-------|-----------|-------------|--------------|--------|
-| 0x00 | ECFv1-SHA-256 | 32 bytes | `"ecfv1-sha256"` | **Required** |
+| 0x00 | ECFv1-SHA-256 | 32 bytes | `"ecfv1-sha256"` | **Production** |
 | 0x01 | ECFv1-SHA-384 | 48 bytes | `"ecfv1-sha384"` | **Validated** (v7.67 Phase 1) |
 | 0x02 | ECFv1-SHA-512 | 64 bytes | `"ecfv1-sha512"` | Reserved |
 | 0x03 | ECFv1-BLAKE3-256 | 32 bytes | `"ecfv1-blake3"` | Allocated; validation deferred (Phase 3a) |
@@ -4989,6 +4999,7 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 - Tree listing entry filtering against §6.8 row 1's two authorities (§6.3) — listing entries for paths that the caller's capability or the handler's serve bound does not cover MUST be omitted (`check_caller_path`; 0.8.3.1 — this row read *against request capability*, the single-authority form; ceiling 0.8.3.2). **§6.3's `Listing filter` paragraph is the normative home and this row is a restatement; §6.8 owns the discriminator it was widened to match (0.8.2.32).**
 - **`system/tree:put` admission** (§6.3, §1.8 item 1) — the submitted `entity` is structurally admitted as a `core/entity` **before** its hash is checked: a non-map, an absent / empty / non-string `type`, an absent `data`, or an absent / mis-sized `content_hash` emits **400 `invalid_request`**; a well-formed entity whose carried hash disagrees with `content_hash({type, data})` emits **400 `hash_mismatch`**; the CAS-precondition loss is the distinct **409 `hash_mismatch`** (`EXTENSION-TREE.md` Appendix A). A peer MUST NOT compute a missing `content_hash` on the submitter's behalf — that is the SDK's construction step (`SDK-OPERATIONS.md` §3.2), not a peer-side authoring arm. Drivable over the wire; the discriminating input for the ordering carries **both** faults at once (0.8.2.11) **§6.3's `put` admission block is the normative home and this row is a restatement (0.8.2.32).**
 - Validate total hash byte length matches format code (§1.2)
+- Refuse a **Reserved** `content_hash_format` or `key_type` code with the table's unsupported code, and never emit one. **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.8).**
 - Path validation (§1.4) — no null bytes, no leading slash, no empty segments
 - Dispatch routing (§1.4) — reject an inbound EXECUTE targeting a non-self peer_id with **400 `invalid_request`** (0.8.2.2 names the code; the status was already pinned). The refusal runs at canonicalization, **before** handler resolution and before `check_permission` (§6.5 step 3), so it is pre-authorization: it MUST NOT be reported as `404 handler_not_found` (§6.2) or `403 capability_denied`, and MUST NOT be reached by resolving a local handler for the foreign path and letting §5.2 decide. Enumerated in the §5.2a pre-dispatch row; driven by `dispatch_inbound_foreign_namespace_refused` **§1.4's `Inbound dispatch (wire listener)` is the normative home and this row is a restatement (0.8.2.32).**
 - **Unimplemented operation on a registered handler** (§3.3 501 row, §6.2) — dispatching an operation absent from a registered handler's manifest, **or to a handler that resolves with no runnable body (§6.1, 0.8.3.6)**, emits **501 `unsupported_operation`**. The code slot at 501 carries no synonym **of this row**: `unknown_operation`, `not_implemented`, `not_supported` and `not_available` are all non-conformant spellings of it (0.8.2.7). Distinct from 404, where no handler is registered, and from 403, where the caller's authority is the failing input — **and where both are true, 403 wins, because `check_permission` runs first (§6.5, §6.7; 0.8.2.30). A check set MUST drive this row with a grant that COVERS the probed operation**, or it measures the ordering instead of the row and scores a conformant peer against a requirement it does not name. **A domain code defined for a different failure that also answers 501 is not a synonym and is not blacklisted (0.8.2.8)** — `unsupported_mode` (`EXTENSION-REGISTRY` §6a.9.2, live registration under a stored but unenforceable `domain-control` policy) is the worked case: the handler is registered and the operation *is* implemented, so it is not this row at all. The test is the failure named, never the status shared **§3.3's 501 row is the normative home and this row is a restatement; §6.2's statement is itself a restatement of §3.3 and says so (0.8.2.32).**
@@ -5031,8 +5042,8 @@ A peer claims a **conformance profile** when it presents itself to a conformance
 ### 9.3 MAY Implement
 
 - Type system Level 2 (validation)
-- Additional hash formats beyond SHA-256
-- Additional key types beyond Ed25519
+- Additional hash formats beyond SHA-256 — the **Validated** and **Allocated** rows of §1.2 (never a Reserved one). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.9).**
+- Additional key types beyond Ed25519 — the **Validated** and **Allocated** rows of §1.5 (never a Reserved one). **§1.2's `Status` paragraph is the normative home and this row is a restatement (0.8.3.9).**
 - Capability resource_limits enforcement
 - Visited list strict policy (cycle detection)
 - Frame-level compression via hello negotiation

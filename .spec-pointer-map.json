@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pins": 27
+    "pins": 28
   },
   "pins": {
     "specs/ENTITY-CBOR-ENCODING.md::ENTITY-CORE-PROTOCOL\u00a71.11": {
@@ -9,7 +9,7 @@
       "section": "1.11"
     },
     "specs/ENTITY-CBOR-ENCODING.md::ENTITY-CORE-PROTOCOL\u00a71.2": {
-      "digest": "sha256:200ed4ff9bd7a6d0d00665b19ccbbd3f",
+      "digest": "sha256:6697c0de8d49866fb53ac3645628debb",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "1.2"
     },
@@ -22,6 +22,11 @@
       "digest": "sha256:f368b475d3e3a02654349427d3c76611",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "7.3"
+    },
+    "specs/ENTITY-CORE-PROTOCOL.md::\u00a71.2": {
+      "digest": "sha256:6697c0de8d49866fb53ac3645628debb",
+      "doc": null,
+      "section": "1.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a71.8": {
       "digest": "sha256:e668ca113e055cf4c867855bb602b741",
@@ -59,7 +64,7 @@
       "section": "4.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.5": {
-      "digest": "sha256:456304c7bac0c549822b15329750a71c",
+      "digest": "sha256:1f9dcbaf733647302b0d1bbb616f4bc0",
       "doc": null,
       "section": "4.5"
     },
