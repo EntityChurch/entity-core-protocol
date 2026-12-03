@@ -1,10 +1,10 @@
 {
   "meta": {
-    "pins": 29
+    "pins": 30
   },
   "pins": {
     "docs/proposals/PROPOSAL-THREE-FOSSILS-IN-ONE-ENCODING-SPEC-THE-REGISTRY-PREDATES-THE-VARINT-THE-DECODER-PREDATES-OPTION-B-AND-THE-RFC-CITATION-NAMES-THE-ORDERING-WE-DO-NOT-USE.md::ENTITY-CORE-PROTOCOL\u00a71.2": {
-      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
+      "digest": "sha256:e8afcf066e80bc7eb176c61544c22300",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "1.2"
     },
@@ -14,7 +14,7 @@
       "section": "1.11"
     },
     "specs/ENTITY-CBOR-ENCODING.md::ENTITY-CORE-PROTOCOL\u00a71.2": {
-      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
+      "digest": "sha256:e8afcf066e80bc7eb176c61544c22300",
       "doc": "ENTITY-CORE-PROTOCOL",
       "section": "1.2"
     },
@@ -29,12 +29,12 @@
       "section": "7.3"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a71.2": {
-      "digest": "sha256:47d8fde1bbbcd47dee26eb702816e0cd",
+      "digest": "sha256:e8afcf066e80bc7eb176c61544c22300",
       "doc": null,
       "section": "1.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a71.8": {
-      "digest": "sha256:e668ca113e055cf4c867855bb602b741",
+      "digest": "sha256:5f4c57569e3c8269215e73902d2627b0",
       "doc": null,
       "section": "1.8"
     },
@@ -44,7 +44,7 @@
       "section": "3.1"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a73.3": {
-      "digest": "sha256:72e9bb7f8847fde07f488b1e2f00b413",
+      "digest": "sha256:2e16ddbefb0de21f2a8eb2bc1c53322c",
       "doc": null,
       "section": "3.3"
     },
@@ -53,18 +53,23 @@
       "doc": null,
       "section": "3.5"
     },
+    "specs/ENTITY-CORE-PROTOCOL.md::\u00a73.6": {
+      "digest": "sha256:bbe1fb6901d6bea3cc48a414a028f965",
+      "doc": null,
+      "section": "3.6"
+    },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.10": {
-      "digest": "sha256:672acbef3b65d5c3747accfe03465c8e",
+      "digest": "sha256:e07e5ce20b3fd65a81532c44fa89d7ea",
       "doc": null,
       "section": "4.10"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.11": {
-      "digest": "sha256:c336a3c10b0ba3f72346db71d53e3575",
+      "digest": "sha256:4efafe8168941fab9fcf63d3bf10d28e",
       "doc": null,
       "section": "4.11"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.2": {
-      "digest": "sha256:7812f8cfd4ea164a3b095a031ecc7fca",
+      "digest": "sha256:d60fc04e178d311c5d0374493f397f24",
       "doc": null,
       "section": "4.2"
     },
@@ -74,12 +79,12 @@
       "section": "4.5"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.6": {
-      "digest": "sha256:3e035f4be39fab07d951c93f5c817074",
+      "digest": "sha256:8f3a5dc2b49470e0dc40139ff6baf0ad",
       "doc": null,
       "section": "4.6"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a74.7": {
-      "digest": "sha256:982cf371f2cb317e0d98bb7e5a06d477",
+      "digest": "sha256:5729d1935a4869eaf9717b1a03ab47e8",
       "doc": null,
       "section": "4.7"
     },
@@ -94,17 +99,17 @@
       "section": "4.9"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a75.2": {
-      "digest": "sha256:a41237dee404b9ce8841fd640624bd53",
+      "digest": "sha256:104b85d7d0accbcb948b4e40890aec9d",
       "doc": null,
       "section": "5.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a75.2a": {
-      "digest": "sha256:37b6cea6018a6be92636887acdd5754c",
+      "digest": "sha256:815460076f88dce3afcb7b8f2fe71309",
       "doc": null,
       "section": "5.2a"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a75.4": {
-      "digest": "sha256:7ed42a07d28e66f374f11e0b50b7c65c",
+      "digest": "sha256:49c8b47b8be5fe2a7d75b273f1107bd3",
       "doc": null,
       "section": "5.4"
     },
@@ -119,12 +124,12 @@
       "section": "6.13"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.2": {
-      "digest": "sha256:21aefc1dfe2c589e5018031b0e3994f9",
+      "digest": "sha256:f2f52b9af61d61e7b0309a6a178833d8",
       "doc": null,
       "section": "6.2"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.3": {
-      "digest": "sha256:5b9394ce626eab1c7f84eab89f9d74d3",
+      "digest": "sha256:2c2427ba65d2be98ffe185efa244c96d",
       "doc": null,
       "section": "6.3"
     },
@@ -134,7 +139,7 @@
       "section": "6.8"
     },
     "specs/ENTITY-CORE-PROTOCOL.md::\u00a76.9a": {
-      "digest": "sha256:76d80b27b00cacf767661a9976422b25",
+      "digest": "sha256:6a9f3e2df53779de06c39cc5d68a46ac",
       "doc": null,
       "section": "6.9a"
     },

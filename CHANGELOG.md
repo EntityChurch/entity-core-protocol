@@ -9,6 +9,117 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 Development lands on `dev`; `master` carries the last release.
 
+### Fixed — the address is read before the signature in every state, and an identity key is always the floor (0.8.3.25)
+
+`PROPOSAL-POST-0.8.3.24-THE-ADDRESS-IS-READ-BEFORE-THE-SIGNATURE-IN-EVERY-STATE-AND-AN-IDENTITY-KEY-IS-ALWAYS-THE-FLOOR`
+(revision 2). With `ENTITY-CBOR-ENCODING` 1.12.
+
+- **§6.5, §4.7, §4.2, §5.2a — the address precedes `verify_request` in every connection state `[MUST]`.**
+  Canonicalization, `validate_absolute_path` (`400 invalid_path`) and the local-peer test
+  (`400 invalid_request`) form one gate above the connection-state fork, so a request that fails both the
+  address and verification is `400`, never `401` or `403`. Canonicalization computes the dispatch path and
+  does not rewrite the hashed URI. Every citation of the step by number now names the address gate.
+- **§4.7 — the pre-establishment invalid-path row is evaluated after canonicalization**, so a relative
+  own-namespace request before the handshake is `401`.
+- **§6.2, §6.9a.1 — a policy hex `peer_pattern` is the floor identity hash `[MUST]`**: `00` followed by 64
+  lowercase hex characters on every home, because the identity entity is authored under ECFv1-SHA-256
+  unconditionally (§4.5a item 1a). `configure` classifies a `peer_pattern` in one stated order, so one value
+  has one code. §6.9a.1's quorum/controller paragraph is marked informative.
+- **§4.7 — the initiator refuses a response `hello` whose `peer_id` is not a canonical peer-id `[MUST]`.**
+- **§1.5, §5.2, §9.1 — peer-id form is a function of the protocol's tables, never of local support.** An
+  unsupported `key_type` is refused where the identity must be verified (a `peer_id` field at `hello` or
+  `authenticate`); in a `peers` value, a policy `peer_pattern` or a path segment, a declared-form `0xFE` id
+  is a peer-id on every peer.
+- **§1.2, §4.7 step 4 — a wrong-length `peer_id` decodes**, and at `hello` is step 7's
+  `400 unsupported_key_type`. `400 invalid_request` is kept for a `peer_id` that `decode_peer_id` cannot
+  decode.
+- **§3.3 — 401, 409, 429 and 503 name a default `code`**: `authentication_failed`, `conflict`,
+  `rate_limited`, `service_unavailable`. The 409 row glosses `path_exists`.
+- **§4.7, ECF §3.5, §9.2 — the not-well-formed list is RFC 8949 §3's, illustrated**; it now names
+  additional-information 31 on major types 0, 1 and 6 and a stray break. Core §4.7 points to ECF §9.2
+  instead of restating it.
+- Editorial: `declared_digest_length` is defined in §5.2; §1.8 item 1 says whether an `included` entry is
+  referenced is a fact about the receiver; three citations of the subject rule now name §5.4.
+
+### Fixed — a grant the verifier cannot read grants nothing, and the path guard reads the declared form (0.8.3.24)
+
+`PROPOSAL-POST-0.8.3.23-AN-UNREADABLE-SCOPE-SATISFIES-NOTHING-IN-ANY-DIMENSION-AND-THE-PATH-GUARD-READS-THE-DECLARED-FORM`
+(revision 2). With `ENTITY-CBOR-ENCODING` 1.11.
+
+- **§3.6, §5.2, §5.6, §6.3 — grant readability `[MUST]`.** `grant_readable` replaces `peers_scope_readable`
+  and is checked before any dimension at `check_permission`, `check_grant_covers`, `check_path_permission`
+  (and so every listing) and `grant_subset`. An unreadable grant satisfies nothing, in every dimension and
+  either position. A **missing** `handlers`, `resources` or `operations` is unreadable. It had been read as
+  an empty scope, which fails open on a request carrying no resource. A present `null` on an optional field
+  is absent. A non-map `constraints`/`allowances` makes the grant unreadable. Attenuation is per grant pair.
+- **§3.6 — at mint**, a request whose `grants` is not an array or carries an unreadable grant is
+  `400 invalid_request`, before the subset bound; a grant whose only defect is a non-canonical `peers`
+  value is `400 unsupported_key_type`.
+- **§1.5, §5.2, §5.4 — the declared form.** `in_declared_form` checks the digest length as well as the
+  `hash_type`. The `0.8.3.21` path guard fires only for a key type with a declared form in §1.5's table, so a
+  path rooted at an undeclared key type stays addressable. "Allocated" means non-Reserved in the seed table.
+- **§4.7 — the initiator checks the response `hello`** against §3.8 and closes on a failure.
+- **§4.7, §6.5 — an invalid path before establishment is `400 invalid_path`**, ahead of the foreign-namespace
+  and `401` rows. §6.5 now draws the connection-state gate (§4.2's `401`, unchanged since 0.8.1) and the
+  established-path `invalid_path` arm.
+- **§4.7, §4.11, ECF §3.5, §9.2 — the `invalid_request` / `non_canonical_ecf` line is RFC 8949
+  well-formedness.** Duplicate keys, invalid UTF-8, `undefined` and unassigned simple values are
+  `non_canonical_ecf`. `undefined` is not an ECF value.
+- **§4.10(d), ECF §10.2 — received nesting depth `[MUST]`**: a finite declared bound, enforced at or before
+  every walk of the received bytes, refused `400 invalid_request`. Recommended default 64.
+- **§6.2 — `configure` refuses a `peer_pattern`** that is none of the three forms (`400 invalid_request`,
+  including a hex string not of the active format's length) and a non-canonical Base58 form
+  (`400 unsupported_key_type`). No other code is defined for these refusals.
+- Editorial: §3.6's id-scope prohibitions do not describe §5.4's path matcher.
+
+### Fixed — a tag is not ECF at any position, and the admission side was already a MUST (0.8.3.23)
+
+`PROPOSAL-A-TAG-IS-NOT-ECF-AT-ANY-POSITION-AND-THE-ADMISSION-SIDE-WAS-ALREADY-A-MUST`.
+
+- `ENTITY-CBOR-ENCODING` 1.10 (§6.3, §9.2): a CBOR tag in the envelope, an entity wrapper, or wrapping
+  the whole frame is refused `400 non_canonical_ecf`, as one in `data` is. §6.3 had said only "rejected
+  by ordinary decoder validation", with no code.
+- §4.7 tag member and §4.11 cause row: the scope is the whole frame.
+- §5.2a corollary: `non_canonical_ecf` is the class, not "tag-policy violations".
+- §9 `CORE-PREADMISSION-REFUSAL-1` (a1): "un-parseable **or non-canonical** → `invalid_request`" contradicted
+  §4.11 since 0.8.2.26; non-canonical contents are `non_canonical_ecf`.
+- No new admission rule: non-canonical `data` (a non-minimal integer, an indefinite length, keys out of
+  order) has been refused `400 non_canonical_ecf` since 0.8.2.27. A check asserting `200` on it is withdrawn.
+
+### Fixed — the `hello` declares what it requires, and a `ping` nobody implements is not 409 (0.8.3.22)
+
+`PROPOSAL-THE-HELLO-DECLARES-WHAT-IT-REQUIRES-AND-A-PING-NOBODY-IMPLEMENTS-IS-NOT-409`.
+
+- **§4.7 step 4:** §3.8's declarations define membership; the list is illustrative; the connect handler
+  owes the step at every §2.11 level. `timestamp` absent or not an unsigned integer is named.
+- **§4.6:** `hello.timestamp` is required; its value is informational — a responder MUST NOT refuse a
+  `hello` for it, including for clock skew.
+- **§4.7 half-open:** `409` is for a responder that implements `ping`; one that does not answers `501` at
+  step 2. A build-state sentence is removed.
+
+### Changed — one key, one peer-id: the second spelling is not a peer-id (0.8.3.21)
+
+`PROPOSAL-ONE-KEY-ONE-PEER-ID-AND-THE-SECOND-SPELLING-IS-NOT-A-PEER-ID`. **Breaking.**
+
+- **§1.5: the wire-acceptance carve-out is removed `[MUST]`.** For each `key_type` the canonical
+  `hash_type` is the only one a peer-id may carry; any other — the SHA-256 form of an Ed25519 key — is not
+  a peer-id, is never constructed, and is refused: `400 unsupported_key_type` in a `peer_id` field or a
+  `peers` value, `400 invalid_path` as a path's first segment. The correlation prohibition and the
+  multi-form scope note it required are removed with it.
+- **§3.6: two rules replace four.** At mint, a `peers` value that is not `*` or a peer-id is refused. At
+  comparison, matching is literal; a grant whose `peers` scope holds an unreadable value satisfies no
+  dispatch, in either scope position, and a target that is not a peer-id satisfies no grant.
+  `pending-canonicalization` and lazy canonicalization are gone.
+- **§5.2: `canonical_peer_id` and `resolve_peer_scope` are replaced by `is_canonical_peer_id` and
+  `peers_scope_readable`.** `recorded_public_key`, which `canonical_peer_id` called and nothing defined,
+  is gone with them. `decode_peer_id`, called since 0.8.2.29, is defined (§7.4).
+- **§4.6 step 3 / §4.7 step 7:** a non-canonical `peer_id` is a key-type refusal before the binding
+  step; `identity_mismatch` means different key material only.
+- **§5.4 `validate_absolute_path`** refuses a first segment that decodes as a peer-id in another form.
+- `ENTITY-NATIVE-TYPE-SYSTEM` 4.6: absolute-path validation names the one-form rule; the minimum length
+  is an Ed25519 identity-form peer-id.
+- ECF corpus: `peer_id.1`/`.2` encode the removed form and are marked known-divergent; re-key owed.
+
 ### Fixed — the `peers` match canonicalizes the target, not only the grant (0.8.3.20)
 
 `PROPOSAL-THE-PEERS-MATCH-CANONICALIZES-ONE-OPERAND-AND-THE-COMMENT-ABOVE-IT-SAYS-BOTH`.

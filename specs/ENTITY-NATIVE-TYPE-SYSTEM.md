@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.5
+**Version**: 4.6
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -486,7 +486,7 @@ Encoding is unchanged — `system/tree/path` extends `primitive/string`, so it e
 
 **Validation rules** (applied after form detection):
 - URI form: strip `entity://` prefix, validate remaining path per absolute rules.
-- Absolute: first segment after `/` MUST be a valid peer_id (Base58, >= 46 chars; 46 is the minimum for Ed25519+SHA-256). No empty segments. No trailing `/`.
+- Absolute: first segment after `/` MUST be a valid peer_id (Base58, >= 46 chars; 46 is the minimum, an Ed25519 identity-form peer_id) in the one form `ENTITY-CORE-PROTOCOL` §1.5 admits for its `key_type`. No empty segments. No trailing `/`.
 - Peer-relative: no leading `/`. No empty segments. No trailing `/`. MUST NOT start with `./` or `../` (reserved for future directory-relative semantics).
 - All forms: MUST NOT contain null bytes. Segments starting with `.` are valid (e.g., `.gitignore`).
 

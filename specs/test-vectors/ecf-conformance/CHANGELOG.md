@@ -13,6 +13,30 @@ is corrected in place and the correction is recorded here.
 
 ---
 
+## 2026-10-02 — ⛔ `peer_id.1` and `peer_id.2` encode a form that is no longer a peer-id, and the correction is OWED, not landed
+
+**The artifact has NOT moved.** `ENTITY-CORE-PROTOCOL` **0.8.3.21** removed §1.5's wire-acceptance
+carve-out: for each `key_type` the canonical `hash_type` is the only one a peer-id may carry. Both vectors
+are labelled *"standard Ed25519 + SHA256"* and encode `key_type = 0x01, hash_type = 0x01` — the SHA-256
+form of an Ed25519 key, which is now not a peer-id.
+
+**The correction is a re-key, not a removal.** The category tests the Base58 encoding of
+`varint(key_type) ‖ varint(hash_type) ‖ digest`, which is unchanged; only the example key type is wrong.
+Re-keyed to **Ed448** (`key_type = 0x02`), whose canonical form *is* SHA-256, with the same two digests.
+Expected values, computed from a separate encoder that reproduced both current `canonical` values byte
+for byte before re-keying — **offered for the regenerating seat to confirm independently, not blessed
+here:**
+
+| id | input | `canonical` |
+|---|---|---|
+| `peer_id.1` | `key_type 2, hash_type 1`, all-zero digest | `h'782e3364506e56386466646b48444844634a6948593235354645555a434d376f416d445737384c70595a346a76654758'` |
+| `peer_id.2` | `key_type 2, hash_type 1`, digest `0x00..0x1f` | `h'782e3364506e57324c426a3571735a534173326d5141366a747132377474595168507248366f4c345a767a436732646b'` |
+
+Owed with the `signature` regeneration below, by the same route: one seat regenerates, a second codec
+confirms, then the digest is re-pinned.
+
+---
+
 ## 2026-09-16 — ⛔ `signature.1`–`signature.3` are KNOWN-DIVERGENT and the correction is OWED, not landed
 
 **The artifact has NOT moved. `conformance-vectors.cbor` is still

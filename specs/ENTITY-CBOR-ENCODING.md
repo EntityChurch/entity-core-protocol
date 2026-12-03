@@ -1,6 +1,6 @@
 # Entity CBOR Encoding Specification
 
-**Version**: 1.9
+**Version**: 1.12
 **Status**: Active
 
 This specification defines the encoding format for the Entity Core Protocol. All compliant implementations MUST follow this specification to ensure interoperability.
@@ -155,7 +155,9 @@ Major type 7 encodes special values:
 | `F4` | false |
 | `F5` | true |
 | `F6` | null |
-| `F7` | undefined (SHOULD NOT use) |
+| `F7` | undefined — **not an ECF value** (1.11): encoders MUST NOT emit it; decoders refuse it (§9.2) |
+
+No ECF type maps to `undefined` (§7.6.1 has `primitive/null` and `primitive/bool`), and whether a decoder admits it depends on its in-memory representation, which differs between implementations. Every simple value other than `false`, `true` and `null` is likewise not ECF. Which refusal it takes is §9.2's well-formedness line: an unassigned simple value (`f8 20`–`f8 ff`, and `e0`–`f3`) is well-formed and `non_canonical_ecf`; a two-byte simple value below 32 (`f8 00`–`f8 1f`) is not well-formed and `invalid_request`. (1.12)
 
 ### 3.6 Floating Point
 
@@ -539,7 +541,7 @@ Entity Core protocol messages MUST NOT use CBOR tags on data fields, and conform
 
 **Encoding (normative).** Implementations MUST NOT emit CBOR tags on data fields in protocol messages.
 
-**Decoding (normative).** Implementations MUST reject any received protocol frame containing a CBOR tag on a data field. Rejection returns `400 non_canonical_ecf`. Detection is at decode time: any CBOR major-type-6 item encountered in a data-field position is a rejection condition. Detection covers any CBOR major-type-6 item appearing anywhere within an entity's `data` field at any nesting depth (top-level, inside nested arrays/maps, inside `included` entities' data fields, etc.). The envelope and entity-wrapper CBOR shapes are fixed maps and contain no positions where a tag could legally be placed; any tag encountered in those structures is a structurally invalid frame rejected by ordinary decoder validation. Implementations MUST NOT silently strip tags, MUST NOT preserve them through forwarding, and MUST NOT attempt to interpret them.
+**Decoding (normative).** Implementations MUST reject any received protocol frame containing a CBOR tag on a data field. Rejection returns `400 non_canonical_ecf`. Detection is at decode time: any CBOR major-type-6 item encountered in a data-field position is a rejection condition. Detection covers any CBOR major-type-6 item appearing anywhere within an entity's `data` field at any nesting depth (top-level, inside nested arrays/maps, inside `included` entities' data fields, etc.). **A tag anywhere else in a protocol frame — in the envelope, in an entity wrapper, or wrapping the whole frame — is refused likewise, `400 non_canonical_ecf` (1.10).** Tags are not part of ECF at any position; the frame decodes as CBOR, so this is the non-canonical class and not a malformed frame (`ENTITY-CORE-PROTOCOL.md` §4.7), and the remedy is the same — re-encode without the tag. Implementations MUST NOT silently strip tags, MUST NOT preserve them through forwarding, and MUST NOT attempt to interpret them.
 
 **Exception (file storage only).** Tag 55799 (self-describing CBOR) MAY be used as a file format marker per §6.4 but MUST NOT appear in wire protocol messages.
 
@@ -849,10 +851,13 @@ Encoders MUST:
 
 Decoders MUST:
 1. **Refuse, at the boundary, any frame that is not canonical ECF** — `400 non_canonical_ecf` (`ENTITY-CORE-PROTOCOL.md` §4.7)
-2. **Refuse any CBOR tag in a data-field position** — §6.3, one member of the class in item 1
+2. **Refuse any CBOR tag, at any position in the frame** — §6.3, one member of the class in item 1
 3. Preserve additional map properties (§5.4 item 5)
-4. Reject duplicate map keys
-5. Validate UTF-8 in text strings
+4. Reject duplicate map keys — `400 non_canonical_ecf`, a member of item 1's class (1.11)
+5. Validate UTF-8 in text strings — invalid UTF-8 is `400 non_canonical_ecf`, a member of item 1's class (1.11)
+6. Bound the nesting depth of a received frame at or before every walk of it — `ENTITY-CORE-PROTOCOL.md` §4.10(d) (1.11)
+
+**Not well-formed versus not canonical `[MUST]` (1.11).** The line between `400 invalid_request` and `400 non_canonical_ecf` is RFC 8949 §3 **well-formedness**; `ENTITY-CORE-PROTOCOL.md` §4.7 is the codes' home. **Not well-formed** → `invalid_request`. RFC 8949 §3 is the definition and the list illustrates it: truncated (including after a tag head), a reserved additional-information value (28–30), additional-information 31 on major type 0, 1 or 6, a break (`0xff`) outside an indefinite-length item, a two-byte simple value below 32. **Well-formed but not ECF** → `non_canonical_ecf`: a tag (§6.3), an indefinite length, a non-minimal head, a non-shortest float, a non-canonical NaN, keys out of order, duplicate keys, invalid UTF-8 in a text string, `undefined`, and any unassigned simple value (§3.5). (1.12)
 
 **The boundary is where this binds `[MUST]`.** `ENTITY-CORE-PROTOCOL.md` §1.11 is the normative home: a conformant peer *"emits canonical conformant bytes at the boundary"* and *"accepts only canonical conformant bytes at the boundary"*, and MUST NOT *"accept any byte sequence at the boundary that is not canonical ECF."* Bytes that decode as valid CBOR but are not canonical — an indefinite length, a non-minimal integer, keys out of order, a tag on a data field — are refused; they are **not** accepted and re-encoded.
 
@@ -906,7 +911,7 @@ SHA-256 provides collision resistance. The format registry (§4.3) provides a pa
 - Maximum nesting depth: 64 levels
 - Maximum map keys: 65536
 
-Implementations SHOULD enforce these limits.
+Implementations SHOULD enforce these limits. The message-size and nesting-depth bounds are MUSTs at the protocol boundary, where `ENTITY-CORE-PROTOCOL.md` §4.10(a) and §4.10(d) state them; the values here are their recommended defaults (1.11).
 
 ### 10.3 Canonicalization Attacks
 
