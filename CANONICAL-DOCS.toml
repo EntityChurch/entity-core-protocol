@@ -100,6 +100,20 @@ title = "Core Protocol — Domain Roadmap (canonical, living)"
 blurb = "Core-protocol maturity (the M0-M6 ladder), the version line, and forward work (V8 cutover, hardening)."
 group = "Roadmap"
 
+# ── Proposals ─────────────────────────────────────────────────────────────────
+# The design record. The specs state each rule once and carry no rationale; the
+# rationale is in the proposal that landed the rule, so shipping the specs without
+# the proposals would ship MUSTs with no reachable reason. Proposals also exist to
+# be reviewed, which needs a public reader. Every lifecycle state publishes —
+# active, implemented, declined, banked — because a declined proposal is the
+# record of why the obvious design was not taken.
+#
+# A tree, not per-file entries: the set grows with every proposal, and a per-file
+# list re-breaks by being used as intended.
+[[keep_tree]]
+path = "docs/proposals"
+why  = "the design record: every rule in specs/ has its rationale here, and a proposal is published so it can be reviewed"
+
 # ── Test vectors ──────────────────────────────────────────────────────────────
 [[doc]]
 path  = "specs/test-vectors/crypto-agility/SEEDS.md"
