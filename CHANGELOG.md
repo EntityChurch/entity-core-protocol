@@ -11,6 +11,12 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### Changed in ways that can break an existing caller
+
+**Every entry marked ⚠ below can break an existing implementation at the wire**: a request it answered is now
+refused, a code moved, or a field or mark it relied on is gone. Each entry says what changed and where. Read each one
+against your implementation, never the size of the version step.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.18 — a mint at a caller's request passes on no more than the capability could
 
 **Each item marked ⚠ changes an answer on the wire or what a peer must do.**

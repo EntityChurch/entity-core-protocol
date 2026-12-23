@@ -13,9 +13,10 @@ and the core tree operations. Two peers that agree on this interoperate at the s
 everything above it (extensions, SDK, applications) is optional and lives in the
 `entity-system-architecture` repository.
 
-> **Convergence floor:** this surface (`--profile core`) is independently re-derived by a
-> cohort of generated peers at **0-FAIL**, plus the Go/Rust/Python reference implementations. The core
-> is small, frozen, and proven across languages.
+> **Conformance:** this surface (`--profile core`) is implemented by the Go, Rust and Python reference
+> implementations, written independently, and by a cohort of generated peers that share one generation
+> process. Each publishes its own results, anchored on content digests, naming the core text it is built
+> to. The core is small; it is current, not final, and refined in small numbered steps.
 
 ## What's here
 
