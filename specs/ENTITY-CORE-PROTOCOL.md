@@ -1,6 +1,6 @@
 # Entity Core Protocol — Normative Specification
 
-**Version**: 0.8.4.15
+**Version**: 0.8.4.17
 
 **Status**: Active
 **Supersedes**: ENTITY-CORE-PROTOCOL-V4.md
@@ -154,15 +154,16 @@ The `content_hash` address space is the tuple `(format_code, digest)`: the forma
 
 ### 1.2a Content format: standard compliance and the price of divergence
 
-**Standard compliance is Ed25519 + SHA-256, and it is the floor `[MUST · reach]`.** Every peer supports SHA-256 (`content_hash_format = 0x00`) on the wire and includes `ecfv1-sha256` in its `hash_formats`. Every peer verifies Ed25519 and includes `ed25519` in its `key_types`. A floor peer's identity key is Ed25519. SHA-256 is the universal interop fallback and the largest shared content address space, and it is the recommended home format; the home format MAY still differ (§1.2).
+**Standard compliance is Ed25519 + SHA-256, and it is the floor `[MUST · reach]`.** Every peer supports SHA-256 (`content_hash_format = 0x00`) on the wire and includes `ecfv1-sha256` in its `hash_formats`. Every peer verifies Ed25519 and includes `ed25519` in its `key_types`. A floor peer's identity key is Ed25519. That sentence is the floor's reach guarantee: any two floor peers verify each other's identity (§4.5). It fixes no deployment's choice. A peer whose identity key is another type is conformant, still verifies Ed25519, and reaches the peers that verify its type. SHA-256 is the universal interop fallback and the largest shared content address space, and it is the recommended home format; the home format MAY still differ (§1.2).
 
 The architecture does **not** lock content to SHA-256. A peer MAY:
 - select a different validated home format (§1.2) — running a fully content-addressed SHA-384, BLAKE3, or future-PQ network;
-- omit SHA-256 or Ed25519 — a peer that omits SHA-256 or Ed25519 is conformant and not floor-conformant;
+- run its identity on another key type, while still verifying Ed25519 — conformant and not floor-conformant (below, (a));
+- omit SHA-256, or omit verifying Ed25519 — conformant and not floor-conformant;
 - or even use an unreserved/experimental hash for a closed high-efficiency deployment that accepts the collision risk (the peer is responsible for the consequences).
 
 Divergence from the baseline is permitted and carries two trade-offs the diverging peer accepts:
-- **(a) Restricted reach.** A peer that does not speak SHA-256 cannot interoperate with SHA-256-only peers (empty `hash_formats` intersection → reject, §4.7). It has chosen a smaller reachable set.
+- **(a) Restricted reach.** A peer that does not speak SHA-256 cannot interoperate with SHA-256-only peers (empty `hash_formats` intersection → reject, §4.7). A peer whose identity key is a type a counterpart does not verify is refused by it (`400 unsupported_key_type`, §4.7 step 7). It has chosen a smaller reachable set.
 - **(b) No shared-space benefit.** Content authored under a non-default home format lives in its own address space; it does not dedup or converge with the SHA-256 universe. Cross-format, nothing matches by hash; the peer recreates content in the needed space or translates at the edge (the experimental bridge, §1.5).
 
 A single-format network — all peers on one home format, whether SHA-256 or, for a deliberate deployment or a network-wide migration, another validated format — shares one content address space and is the recommended way to run. Wholesale migration (the reason hash-agility exists) is a network adopting a new home format together. Mixing home formats across peers within one interoperating set is experimental: the two-address-space trade-offs above apply in full, and cross-format content convergence requires bridge-translation, which is out of v1 scope (§1.5).
@@ -192,15 +193,17 @@ URI := "entity://" peer_id "/" path
 
 URIs in protocol messages MAY be fully qualified or peer-relative. Peer-relative URIs (no `entity://` prefix) are implicitly scoped to the local peer. Fully qualified URIs are required when referencing another peer's data. During connection setup (§4), only peer-relative URIs are used because the remote peer's ID may not yet be known.
 
-**Peer namespacing.** All paths are peer-namespaced. The entity tree on any peer holds data organized by peer identity:
+**Peer namespacing.** All paths are peer-namespaced. The entity tree on any peer holds data organized by peer identity. On Alice's peer, where Alice is the local peer:
 
 ```
-/local_id/system/handler/system/tree        → H1 ; Local peer's handler index entry
-/local_id/system/type/primitive/string      → H2 ; Local peer's type definition
-/alice_id/local/files/readme.md             → H3 ; Alice's own data
-/bob_id/local/files/readme.md               → H4 ; Alice's knowledge of bob's data
-/bob_id/system/type/custom/thing            → H5 ; Alice's cache of bob's type
+/alice_id/system/handler/system/tree        → H1 ; Alice's handler index entry   (authoritative)
+/alice_id/system/type/primitive/string      → H2 ; Alice's type definition       (authoritative)
+/alice_id/local/files/readme.md             → H3 ; Alice's own data              (authoritative)
+/bob_id/local/files/readme.md               → H4 ; Alice's copy of Bob's data    (cached; Bob is its authority)
+/bob_id/system/type/custom/thing            → H5 ; Alice's copy of Bob's type    (cached)
 ```
+
+The same tree on Bob's peer would hold `/bob_id/…` as authoritative and `/alice_id/…` as cached. *Local* is a role (whose peer this is), never a separate identity.
 
 A path without a leading `/` (like `system/handler/tree`) is peer-relative — implicitly scoped to the local peer — other than the reserved forms *Peer-relative paths* below names. This is notation, not a different addressing mode. Handlers are peer-local (*Internal dispatch* below), and there is no mechanism to install a handler in another peer's namespace.
 
@@ -425,10 +428,18 @@ Future extensions MAY define richer pattern syntax (e.g., peer set matching with
 
 ```
 KeyPair := {
-  private_key: bytes[32]        ; Ed25519 seed
-  public_key:  bytes[32]        ; Ed25519 public key
+  key_type:    string          ; §1.5's string for the key type (e.g. "ed25519")
+  private_key: bytes           ; the key type's canonical private-key form (§8.1)
+  public_key:  bytes           ; the key type's public key, as system/peer carries it (§3.5)
 }
+; The floor's form (§1.2a), key_type "ed25519" (0x01):
+;   private_key: bytes[32]     ; RFC 8032 seed
+;   public_key:  bytes[32]     ; RFC 8032 public key
+```
 
+A key pair never leaves its peer. Its form is its `key_type`'s, and Ed25519's is shown because it is the floor's: every peer verifies it, and a floor peer's identity key is Ed25519 (§1.2a). §7.3's `key_type_of(private_key)` reads `key_type`. However large a key type's public key, its peer-id stays short: a key too long for identity form takes SHA-256 form (the table below), so a 1,952-byte ML-DSA-65 key has a 34-byte peer-id.
+
+```
 PeerID := Base58(varint(key_type) || varint(hash_type) || digest)
          ; canonical form per key_type — see canonical-form table below.
          ; For Ed25519 (key_type=0x01, hash_type=0x00 identity-multihash):
@@ -988,7 +999,7 @@ The `params` and `result` fields are typed as `core/entity` — they contain mat
 ```
 system/peer := {                                  ; peer_id is NOT a hashable field
   fields: {
-    public_key: {type_ref: "primitive/bytes"}     ; Raw key bytes (32 bytes for Ed25519; 64 bytes for 0xFE experimental-test)
+    public_key: {type_ref: "primitive/bytes"}     ; Raw key bytes, of the length §8.1 gives its `key_type` (32 bytes for Ed25519, the floor; 64 bytes for `0xFE` experimental-test)
     key_type:   {type_ref: "primitive/string"}    ; Canonical lowercase-ASCII string per the §1.5 seed table
                                                   ; (e.g. "ed25519"=0x01, "ed448"=0x02, "ml-dsa-65"=0x03,
                                                   ; "experimental-test"=0xFE); future allocations per §1.5
@@ -1171,6 +1182,8 @@ system/capability/token := {
 | `peers` | `system/capability/id-scope` | No | Peer scope — which peers the grant applies to. When absent, defaults to local peer only (`{include: [local_peer_id]}` constructed at evaluation time) and **is still checked** — absent is a default, not a skip. Peer IDs are explicit — there is no `"self"` alias. **Reachability:** the peer under test is `extract_peer(execute.uri, local_peer_id)` (§5.2), which can differ from `local_peer_id` only on §1.4's **internal-dispatch** class; inbound requests naming a foreign namespace are refused at §6.5's address gate and never reach this check. At `check_path_permission` (§6.3) the peer under test is `local_peer_id`. The default is therefore not dead weight — it is what stops an unscoped grant authorizing an outbound sub-dispatch at a peer it was never scoped to. |
 | `constraints` | `map_of: primitive/any` | No | Domain-specific narrowing fields (string keys → any values). Handler-interpreted. Keys can't be dropped, and values are compared as §5.6 states, during delegation. |
 | `allowances` | `map_of: primitive/any` | No | Domain-specific expanding fields (string keys → any values). Handler-interpreted. Keys can't be added, and values are compared as §5.6 states, during delegation. |
+
+**A handler reads a grant entry's terms so that delegation cannot widen them `[MUST]`.** An entry with a `constraints` key present admits only accesses the same entry without that key admits, and answers none more broadly. An entry with an `allowances` key absent admits only accesses the same entry with that key admits, and answers none more broadly. §5.6 lets a delegate add the first and drop the second, so a handler that breaks either lets a delegate exceed its holder. So an absent limit reads as the largest value a present one may take, and a handler reads a present value above what the absent key reads as, as that value. That reading is chosen, not derived (making such an entry unreadable would also meet the rule), so that every handler answers one grant alike. **Where a handler relaxes §5.6's byte equality for a key, a value it accepts as an attenuation admits only accesses the parent's value admits, and answers none more broadly.** **An `allowances` value the handler cannot read is read as absent**, for that key only: the entry's other terms still grant what they grant. A `constraints` value it cannot read makes the entry unreadable for that handler, as a key it does not declare does. The two differ because absence differs: an absent allowance is the narrowest reading of that term, and an absent constraint the widest.
 
 **A grant the verifier cannot read grants nothing `[MUST]`.** A grant-entry is *readable* when it is a map; `handlers`, `resources` and `operations` are each present and readable; `peers`, if present and not null, is readable and holds only `*` and peer-ids; and `constraints` and `allowances`, if present and not null, are maps (§5.2 `grant_readable`). A scope is readable when it is a map whose `include` is an array of text strings and whose `exclude`, if present and not null, is likewise. A present CBOR `null` on an optional field is absent (§1), so `peers: null` takes its default; on a required dimension it is unreadable.
 
@@ -2073,7 +2086,7 @@ Implementations MAY grant additional scope beyond this minimum. The initial scop
 
 Each grant is self-describing: `handlers` says which handler can be called, `resources` says which data paths can be accessed, `operations` says what can be done. Path dimensions (`handlers`, `resources`) use `system/capability/path-scope`; identifier dimensions (`operations`, `peers`) use `system/capability/id-scope`. Both scope types have the same `{include, exclude}` structure. The first grant authorizes reading type definitions and handler discovery information through the tree handler. The second grant authorizes requesting capabilities through the capability handler. The capability handler grant has empty `resources: {include: []}` because the handler does not access tree paths — it processes capability operations directly. Neither grant specifies `peers`, defaulting to local peer only.
 
-**Policy-table consultation at authenticate-response.** When peer B's authenticate handler builds the initial capability grant for connecting peer A, it consults the `system/capability/policy/*` table (glob — all entries under the policy subtree) for any per-peer grants matching peer A's authenticated identity (exact-match-or-`default`-fallback per §6.2 baseline policy surface). The initial grant scope delivered to A is the **union** of the SHOULD floor above and the matched policy entry's grants. Implementations without a policy table populated for peer A deliver only the SHOULD floor.
+**Policy-table consultation at authenticate-response.** When peer B's authenticate handler builds the initial capability grant for connecting peer A, it consults the `system/capability/policy/*` table (glob — all entries under the policy subtree) for any per-peer grants matching peer A's authenticated identity (exact-match-or-`default`-fallback per §6.2 baseline policy surface). The initial grant scope delivered to A is the **union** of the SHOULD floor above and the matched policy entry's grants. The order in which a peer places the floor's entries and the policy entry's is not significant (§5.2: a grant grants what each of its entries grants). Implementations without a policy table populated for peer A deliver only the SHOULD floor.
 
 **No-op when capability handler is not installed.** Policy-table consultation at handshake is conditional on the `system/capability` handler being registered on peer B. Peers that do not install the capability handler deliver only the SHOULD floor — the lookup is a no-op against an empty/absent table. The SHOULD floor itself is a core protocol contract independent of the capability extension; only the policy-additive layer depends on the handler. (Per §6.2 the capability handler is MUST, so this clause is a forward-compat statement; non-conformant peers that omit the handler deliver the floor and nothing else.)
 
@@ -3118,7 +3131,9 @@ extract_peer(uri, local_peer_id):
   return split(canonical[1:], "/")[0]
 ```
 
-**A handler applies the terms of the grant entry that authorized the access `[MUST]`.** Each access has one authorizing entry: the first entry of the presented capability's `grants`, in order, that passes every test of the check that authorizes it. For the request dispatch admitted, that is `check_permission`'s loop. For a path the handler is about to touch, it is `check_path_permission`'s loop for that path, in that check's frame (§6.3 *The handler frame*), at the principal's capability (`check_caller_path`'s first check). A handler that applies a grant's `allowances` or `constraints` to an access applies that entry's, and to that access only. Any further decision a handler makes from the caller's grants, such as a secondary operation like a consult, is made by `check_permission`, `check_grant_covers` or `check_path_permission`, never by matching grant fields itself.
+**A grant grants what each of its entries grants `[MUST]`.** An entry *passes* for an access when it passes every test of the check that authorizes it: for the request dispatch admitted, `check_permission`'s loop; for a path the handler is about to touch, `check_path_permission`'s loop for that path, in that check's frame (§6.3 *The handler frame*), at the principal's capability (`check_caller_path`'s first check). It *admits* the access when it passes and its `allowances` and `constraints`, as the handler interprets them (§3.6), admit everything the request asks for. **A request asks for what it names, and where it names no value for a term, the handler's default for that term.** **A request's ask for a narrowing term is read at most at what that term's absence reads as (§3.6).** An access an entry admits is answered as asked: a term that narrows bounds it at what the request asked for, never at a larger value the entry allows. An entry's terms admit, refuse or narrow an access; they never choose what the request means. A handler that offers a choice of meaning takes it as a request parameter, which an entry's terms then admit or refuse.
+
+**A handler applies the terms of the grant entry that authorized the access `[MUST]`.** Each access has one authorizing entry: **the first entry, in order, that admits it.** When none admits it, and the handler narrows for some term rather than refusing (a limit it clamps, results it filters), the authorizing entry is the first that admits everything else, and its terms narrow the access; order decides which entry that is. Otherwise the access is refused, with the answer the first passing entry gives. **The authorizing entry is always an entry of the presented capability.** A bound the access is also evaluated under (the serve bound, §6.3, §6.8) decides whether it passes and carries no terms. **So every request some entry admits is answered as asked, whatever other entries the grant holds and in whatever order.** Each handler's specification states, for each term it reads, what a request asks for when it names nothing, and whether the term refuses or narrows. The handler reads the terms only of entries the check passed, in order. A handler that applies a grant's `allowances` or `constraints` to an access applies the authorizing entry's, and to that access only. Any further decision a handler makes from the caller's grants, such as a secondary operation like a consult, is made by `check_permission`, `check_grant_covers` or `check_path_permission`, never by matching grant fields itself.
 
 **Verification context (`verify_ctx`).** The `verify_request` algorithm takes a `verify_ctx` parameter — a **peer-level verification context** constructed by the dispatch chain at the wire boundary, before handler resolution. It is distinct from the handler execution context (built at §6.5's handler-context step, after the handler is resolved). The verification context contains peer-level services that the peer already exposes:
 
@@ -5587,13 +5602,13 @@ validate_entity(entity, resolved_type):
 
 ### 8.1 Key Types
 
-Quick reference for the active tier; the full allocation + canonical-form seed table is authoritative in §1.5.
+Quick reference for the active tier; the full allocation + canonical-form seed table is authoritative in §1.5. A key pair's form is its `key_type`'s (§1.5).
 
-| Value | Algorithm | String | Key Size | Signature Size | Status |
-|-------|-----------|--------|----------|----------------|--------|
-| 0x01 | Ed25519 | `"ed25519"` | 32 bytes | 64 bytes | **Production** |
-| 0x02 | Ed448 | `"ed448"` | 57 bytes | 114 bytes | **Validated** |
-| 0x03 | ML-DSA-65 | `"ml-dsa-65"` | 1952 bytes | 3309 bytes | Allocated; validation deferred (Phase 3b) |
+| Value | Algorithm | String | Key Size | Private Key | Signature Size | Status |
+|-------|-----------|--------|----------|-------------|----------------|--------|
+| 0x01 | Ed25519 | `"ed25519"` | 32 bytes | 32 bytes (seed) | 64 bytes | **Production** |
+| 0x02 | Ed448 | `"ed448"` | 57 bytes | 57 bytes (seed) | 114 bytes | **Validated** |
+| 0x03 | ML-DSA-65 | `"ml-dsa-65"` | 1952 bytes | 32 bytes (seed ξ, FIPS 204) | 3309 bytes | Allocated; validation deferred (Phase 3b) |
 
 ### 8.2 Hash Formats
 

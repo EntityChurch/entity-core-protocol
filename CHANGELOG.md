@@ -11,6 +11,45 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.17 — a key pair is its key type's, and the floor's identity sentence is a reach guarantee
+
+**Wording only: no answer on the wire and nothing a peer must do changes.**
+
+- A key pair's form is its `key_type`'s (§1.5): `KeyPair` names its `key_type`, and Ed25519's 32-byte seed and key are
+  shown as the floor's form, not the only one. §8.1 gives each active key type's private-key size, and §3.5's
+  `public_key` comment points at it. A large public key still has a short peer-id: ML-DSA-65's is 34 bytes.
+- §1.2a says what *a floor peer's identity key is Ed25519* is for: any two floor peers verify each other's identity. A
+  peer may run its identity on another key type, still verifying Ed25519, and is conformant and not floor-conformant;
+  a counterpart that does not verify that type refuses it (`400 unsupported_key_type`).
+- §1.4's peer-namespacing example is shown from Alice's peer, with each row marked authoritative or cached. *Local*
+  is a role, never a separate identity.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.16 — a grant grants what each of its entries grants, and delegation cannot widen a term
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ The entry that authorizes an access is the first that admits it, not the first that passes** (§5.2). An entry
+  *admits* an access when it passes the authorizing check and its `allowances` and `constraints` admit everything the
+  request asks for. An access some entry admits is answered as asked, whatever other entries the grant holds and in
+  whatever order. When none admits it and the handler narrows rather than refuses, the first entry that admits
+  everything else narrows it. **An earlier entry written to cap a later one no longer caps an access the later entry
+  admits.** It never did under delegation, where the holder could already delegate the later entry alone. A cap meant
+  for an entry is written on that entry.
+- **⚠ A request asks for what it names, or the handler's default where it names nothing, and its ask for a narrowing
+  term is read at most at what that term's absence reads as** (§5.2). An ask above every entry's ceiling no longer lets
+  entry order pick the answer.
+- **⚠ A handler reads a grant entry's terms so that delegation cannot widen them** (§3.6). A `constraints` key present
+  admits only what the entry admits without it; an `allowances` key absent admits only what the entry admits with it.
+  So an absent limit reads as the largest value a present one may take, and **a present limit above what the absent
+  key reads as is read as that value: a grant that set a limit above the handler's default now gets the default.** A
+  value a handler accepts under §5.6's relaxation admits only what the parent's value admits.
+- **⚠ An `allowances` value a handler cannot read is read as absent** for that key, and the entry's other terms still
+  grant what they grant (§3.6). An unreadable `constraints` value still makes the entry unreadable.
+- The order in which a peer places the floor's entries and a policy entry's in an initial grant is not significant
+  (§4.4).
+- `EXTENSION-QUERY` 1.13, `EXTENSION-COMPUTE` 3.42 and `EXTENSION-SUBSTITUTE` 1.6 state, for each term they read, what a
+  request asks for and whether the term refuses or narrows. They are published with the optional extensions.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.15 — when a host dials is the host's: `open_connection_only` leaves the core
 
 **Each item marked ⚠ changes an answer on the wire or what a peer must do.**
