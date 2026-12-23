@@ -11,6 +11,42 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.3 — where two statements of a rule disagreed, the one that governs now stands alone
+
+**Where a restatement disagreed with the section that states the rule, the restatement now agrees with it.** A peer
+that followed the section is unaffected. **A peer built from the restatement can answer differently** at these
+places, each visible on the wire:
+
+- **A capability's peer-relative resource pattern resolves in its granter's namespace**, not the verifier's (§1.4's
+  summary table, §5.5a).
+- **An unsupported `key_type` is refused where a signature under it must be verified**, never when a `peer_id`
+  under it is decoded (§4.5, §1.2, §7.3).
+- **A child capability's exclude may be wider than its parent's**: each parent exclude must be covered, not copied
+  (§5.6).
+- **On the request path, a capability that is out of its validity window answers `capability_not_yet_valid` or
+  `capability_expired`**, after scope, and the chain step answers with its own code (`400`, `401
+  unresolvable_grantee` or `403`) (§5.2, §5.5).
+- **An expired or dead policy entry contributes no grants at `authenticate`** (§6.9a, §4.4).
+- **A handler-level check on a caller's path is `check_caller_path`** (§6.5, §6.3).
+- **An unreadable `peers` value satisfies no authority check, listings included** (§3.6).
+- **`unregister` on a path with no handler is `404 not_registered`** (§6.13, §6.2).
+- **`request` resolves the policy entry by the hex form, then the Base58 form, then `default`** (§6.2).
+- **The shape-branch prohibition carries the absent-grant exception for a compiled handler with an empty grant
+  scope** (§6.6, §6.8).
+- **In the conformance section's rows:** an unmatchable exclude reaches neither `operations` nor `peers`; a
+  request-time authentication failure is `401`.
+
+**Two rulings, neither moving a peer:** the verifier's declared skew is a Layer-1 input beside the evaluation time
+(§5.10); and a built-in's write that its operation authorizes against the caller's capability on the written path
+is bounded by the operation's text and that check, not by the built-in's own grant (§6.2).
+
+**Corrected citations and counts:** `renew` is §4.4's; the `{include: []}` construction and "not a secondary check"
+are §5.4's; the install-pattern derivation is §6.2's; three bootstrap handlers MUST exist and the types handler
+SHOULD (§6.9); several sections that named one code for a class now point to the order that lists the class.
+
+**The last notes on earlier revisions are removed** from `ENTITY-CORE-PROTOCOL` and `ENTITY-NATIVE-TYPE-SYSTEM`,
+including a comment that described chains under an identity shape the specification no longer admits.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.2 — sixteen more restatements refer to their section; no answer moves
 
 - **One statement per rule, continued.** Sixteen more passages that restated a rule stated elsewhere now
@@ -21,6 +57,8 @@ Development lands on `dev`; `master` carries the last release.
   NOT be allocated" on both the `content_hash_format` axis (§1.2) and the `key_type` axis (§1.5), and
   §7.3 says implementations MUST decode a multi-byte varint even when no allocated code exceeds `0x7F`.
   Each rule was already in force through its restatement; it is now stated in its section.
+- **Two more notes on earlier revisions are removed**, in §3.1 (`included`) and §4.7. No rule changes
+  with them.
 - **Line numbers did not move** from `0.8.4.1`.
 
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.1 — the text moved; seven answers follow the section that states them
