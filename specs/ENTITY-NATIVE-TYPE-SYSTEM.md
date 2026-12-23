@@ -1,6 +1,6 @@
 # Entity-Native Type System Specification
 
-**Version**: 4.16
+**Version**: 4.17
 
 **Status**: Active
 **Depends:** ENTITY-CORE-PROTOCOL.md
@@ -610,14 +610,14 @@ A type MUST extend at most one parent. Multiple inheritance is not supported.
 ### 5.4 Composition Examples
 
 ```cbor
-; core/envelope defines the base structure
+; core/envelope's published form; its home is ENTITY-CORE-PROTOCOL.md §3.1
 {
   "type": "system/type",
   "data": {
     "name": "core/envelope",
     "fields": {
-      "root": {"type_ref": "primitive/any"},
-      "included": {"map_of": {"type_ref": "primitive/any"}, "optional": true}
+      "root": {"type_ref": "core/entity"},
+      "included": {"map_of": {"type_ref": "core/entity"}, "key_type": "system/hash", "optional": true}
     }
   }
 }

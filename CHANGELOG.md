@@ -11,11 +11,41 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+## [0.8.5] — 2026-12-21
+
 ### Changed in ways that can break an existing caller
 
 **Every entry marked ⚠ below can break an existing implementation at the wire**: a request it answered is now
 refused, a code moved, or a field or mark it relied on is gone. Each entry says what changed and where. Read each one
 against your implementation, never the size of the version step.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.20 and `ENTITY-NATIVE-TYPE-SYSTEM` 4.17 — the peer's own act ends at the dispatch it makes, and fourteen places where a copy disagreed with its home
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ The peer's own act is the dispatch the peer makes, and no other** (§6.8 row 3, §6.2). A sub-dispatch a handler
+  makes beneath it, a handler the peer started included, runs under that handler's authority: the capability it
+  supplied, else its grant. Code a handler runs, a hook, a sweep, a timer or a recovery, is that handler's whether or
+  not it dispatches, and its writes are *Autonomous writes* under its grant (§6.8 *Peer-level writes*). Read the other
+  way, every handler the peer starts would act with no check.
+- **⚠ At an in-process sub-dispatch, the capability handler's path check reads the sub-dispatch's authority**, never
+  the propagated caller capability (§6.2), and the peer's own `revoke` passes it as its `configure` does.
+- **⚠ `revoke` of `ZERO_HASH` is `400 invalid_params`** (§3.6): it names no token.
+- **⚠ A link whose `expires_at`, `not_before` or `created_at` is not a `primitive/uint` is refused at the chain step's
+  structural pass** (§5.2, §5.6), so a chain with a second fault at collection answers collection's code first.
+- **⚠ An identity entity that names no `key_type` verifies nothing** (§1.5, §5.2 step 2, §5.5): `401` as an `author`,
+  `403 capability_denied` as a single-sig granter, never `400 unsupported_key_type`.
+- **⚠ The serve bound is matched on its grants in the local frame and is never type-tested** (§6.3
+  `check_caller_path`, `grants_allow`). Read literally, every handler that declares `max_scope` refused every caller
+  path. An entity-native handler's caller-behalf act is ceilinged by that bound, `max_scope` when declared (§6.1).
+- **⚠ `deliver_token` is typed at member types** (§3.2, §5.2): `deliver_token: 5` is `400 invalid_request`. A peer
+  refuses no extension member §3.2 does not declare.
+- **A `revocation_propagation_bound` is a commitment a peer MAY make** (§5.10), declared and honored when made. Without
+  one, revocation exposure is bounded by each capability's TTL. The bound was a floor no core peer could meet.
+- An ambient sub-dispatch still carries a `capability` on the wire (§1.4 PD-2); a core type block's published entity
+  writes `fields` as the block does (§9.5); the chain walker's `validity` comment names §1.4's arm, and the chain step's
+  pass 4 says validity is step 4's on the request path. `ENTITY-NATIVE-TYPE-SYSTEM` §5.4's `core/envelope` example is
+  its published form.
 
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.19 and `ENTITY-NATIVE-TYPE-SYSTEM` 4.16 — what a reader verifies with travels to it, and `put` and `validate` each have one answer
 
