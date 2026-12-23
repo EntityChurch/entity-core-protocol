@@ -6,6 +6,15 @@ here.
 
 ---
 
+## 2026-12-08 — the `ecs` known-answer set, with `ENTITY-CORE-PROTOCOL` `0.8.4.11`
+
+| artifact | sha256 |
+|---|---|
+| `ecs-session-vectors.json` | `9039a18e24a9e549966259c2d77cefcb524b0782b0427bb8c3f8a20d028bf3a6` |
+
+Three independent implementations computed the same values, and every implementation measured replays the set from both ends against the text.
+`ENTITY-CHANNEL-ECS` 1.3, §7, names it.
+
 ## 2026-10-18 — the corpus is created, with `ENTITY-CORE-PROTOCOL` `0.8.3.29`
 
 | artifact | sha256 |

@@ -11,6 +11,94 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.12 — a dispatch that may not dial passes the mark to every sub-dispatch, and never to the wire
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ The execution context may carry `open_connection_only` `[MUST]`** (§6.8). Under it an outbound dispatch begins
+  no session and dials no transport: it is carried by a session already established with its target, in either
+  direction, or it fails `503 no_open_connection`. Every sub-request a handler dispatches under the context inherits
+  the mark, and so does the delivery of the dispatch's own result to its `deliver_to`; no handler removes it. It is
+  never on the wire, so a remote peer serving the request opens its own sessions under its own policy. A send over an
+  established session that fails answers `connection_broken` or `recv_timeout`, as any send does, and the mark adds
+  no resend.
+- **⚠ `no_open_connection`, 503** (§6.12, §3.3): no session was established with the target, no frame was sent and
+  none was begun. Distinct from `connection_broken` and from any code meaning the target could not be reached.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.11, `ENTITY-NATIVE-TYPE-SYSTEM` 4.15, `ENTITY-CORE-CONFORMANCE-SUITE` 1.3 and `ENTITY-CHANNEL-ECS` 1.3 — the order decides, each type has one definition, the live tree is type-blind, and `ecs` has a known-answer set
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ A capability that covers the resolved handler is answered `403 capability_denied` `[MUST]`** (§6.7), whether
+  it fails on the operation or on the resource. The `404` mask stays a MAY for a capability that does not name the
+  handler or excludes this peer.
+- **⚠ `request` refuses an empty validity interval** (§6.2 step 4): `expires_at` not later than `created_at`, a
+  `ttl_ms` of `0` among them, is `403 capability_expired`, as at every other mint.
+- **⚠ Validity is four tests in one order, at every link, the root included `[MUST]`** (§5.5, §5.2 step 4): a
+  `created_at` later than `now + S` is `capability_not_yet_valid`; then an empty interval is `capability_expired`
+  whatever its start; then below `start − S` is `capability_not_yet_valid`; then at or past `end + S` is
+  `capability_expired`.
+- **⚠ The chain step tests link by link from the leaf** (§5.2), each link's tests in §5.5's order; the first failing
+  test decides.
+- **⚠ A single target ending in `/` at an operation that targets a binding is `400 malformed_resource`** (§3.3): it
+  names a listing, never a binding.
+- **⚠ The live tree is type-blind** (§6.3, §6.10, §9.5). A deletion is `put` with `entity` null; a
+  `system/deletion-marker` put at a path is an ordinary binding, listed and emitted like any other. The marker type
+  stays in the floor for version tries.
+- **⚠ Each floor type has one definition** (§9.5). Every core block determines its published entity by one rule. The
+  six meta-types are defined in `ENTITY-NATIVE-TYPE-SYSTEM` §4, and the core's notation for them is a reference; every
+  other floor type is defined by its core block, and `ENTITY-NATIVE-TYPE-SYSTEM`'s copies are references.
+  `core/envelope` is a core block, and `system/protocol/envelope` and `system/envelope` extend it, `included` optional
+  in each. `system/protocol/execute` names `deliver_token` (its meaning is `EXTENSION-INBOX`'s);
+  `system/type/field-spec` names `constraints` (its meaning is `EXTENSION-TYPE`'s). `unregister`'s input type is
+  `primitive/any`.
+- **⚠ `validate` has one request and one result type, both the core's** (§3.10): `type_name`, optional (absent: the
+  entity's own type; both absent: `400 invalid_request`); the result is `{valid, violations?, unevaluated_fields?}`
+  with `system/type/violation`. A peer that registers `system/type` or `system/signature` publishes that handler's
+  request and result types beside the 54 (§9.5).
+- **`ecs` has a known-answer set** (`ENTITY-CHANNEL-ECS` §7): `test-vectors/channel-bindings/ecs-session-vectors.json`,
+  sha256 `9039a18e…f3a6`, replayed from both ends.
+- **Corrections, no answer moves:** key type `0xFE` is the varint `0xFE 0x01` (§1.2, §1.5, §7.3); a revoked root out
+  of scope answers scope's code (suite §8); `is_peer_id` has no MAY to raise its minimum (§5.4); the suite's
+  issuance-record row names its satisfaction mode; the malformed-`params`-path row moves to `EXTENSION-TREE`.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.10 and `ENTITY-CHANNEL-PLAIN` 1.7 — a mint revokes nothing, a withdrawal names every root, a path check reads `peers`, and every link is a capability token
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ A mint revokes nothing `[MUST]`** (§4.2). A token minted at `authenticate` or `renew` leaves every earlier token
+  of the identity live and drops no record. The rule that a fresh mint revokes the token it replaces is withdrawn, with
+  its statements in §5.1. So a `renew` on one session reaches no other, a reconnect ends nothing built under the
+  earlier token, and §4.0's invariant that a `connect` operation has no effect beyond its own session holds on every
+  binding (§4.0 now says what it covers). `ENTITY-CHANNEL-PLAIN` 1.7, §5: an injected `renew` revokes nothing and costs
+  one mint and one record. (1.6 named a refusal of `renew` that was withdrawn before release, and is not reused.)
+- **⚠ A withdrawal names every root of the identity** (§6.2 *Withdrawal reaches live connections*). An implementation
+  MUST be able to name every unrevoked root, expired or not, whose grantee is the identity, through its issuance record
+  or as a link of a chain stored authority rests on. The stored authority it reads is an entry a reader honors by its
+  `minted_under` without the root's record. An entry it cannot judge does not stop it: it names every root it can and
+  reports itself incomplete. A withdrawal is complete when a naming that reports itself complete has been followed by
+  the `revoke` of every root it names. What another identity delegated to the withdrawn one ends with a withdrawal of
+  the delegator or a `revoke` of the delegating link.
+- **⚠ A peer does not drop a marker while anything it ends is held `[MUST]`** (§5.1). Expiry is a reading of a clock,
+  and no marker is dropped on it.
+- **⚠ A stored entry carrying `minted_under` does not re-read its root's issuance record** (§6.8 item 5), as §5.1
+  already said; dropping a record ends the token only, and `revoke` ends it and what was minted under it (§6.2).
+  Every link of a `minted_under` chain is judged for validity and revocation (§6.2 rule 3, `configure`).
+- **⚠ A policy entry is dead when it does not decode or its bound entity is not held** (§6.2 `configure`, §4.4): it
+  matches, grants nothing and suppresses `default`. A `ttl_ms` that does not decode is absent.
+- **⚠ `register` mints under the authority its access runs under** (§6.2): the caller's capability, or the executing
+  handler's own grant when a handler registers on its own behalf. The peer's own act is an explicit state, never a null
+  capability; a `register` at no authority is `403 capability_denied`. A null caller capability is no authority at
+  `revoke` and `configure` either. `unregister` revokes nothing; what a removed handler minted ends with a `revoke` of
+  its grant.
+- **⚠ `check_path_permission` matches `peers` against the local peer, in the same grant** (§6.3, §5.4, §1.4, §3.6). A
+  grant scoped to another peer authorizes none of this peer's paths, including where the path check is the only check.
+- **⚠ A handler applies the terms of the grant entry that authorized the access `[MUST]`** (§5.2): the first entry, in
+  `grants` order, that passes the check that authorized that access, and to that access only.
+- **⚠ Every entity a chain collects is a `system/capability/token` `[MUST]`, exactly** (§5.5). A link of another type,
+  or of a type that `extends` the token type, is refused `403 capability_denied` before any signature, at every reader
+  of a chain, `check_creator_authority` included.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.9 and `ENTITY-CORE-CONFORMANCE-SUITE` 1.2 — §9.1 says what the floor is and lists nothing
 
 **§9.1 is one paragraph:** the floor is every requirement stated at MUST or MUST NOT, under both profiles, each in
