@@ -206,3 +206,15 @@ path  = "CLAUDE.md"
 title = "CLAUDE.md"
 blurb = "A one-line shim to AGENTS.md (ADR-0016)."
 group = "Working here"
+
+# ── Provenance: the history the specs used to carry in their own text ────────
+#
+# Version stamps, and the passages that recorded what a rule read before, are moved
+# out of `specs/` so the normative text reads clean and kept one file away, per spec,
+# in `docs/provenance/<SPEC>.provenance.md` — never the spec's own file name, which a
+# tool looking a document up by name would find in its place. `spec hygiene --record` writes them from the diff
+# that removes each entry. They carry finding ids and seat history, so they are
+# durable and NEVER published: an outside reader gets the clean spec and git.
+[[living]]
+glob     = "docs/provenance/*.md"
+internal = true
