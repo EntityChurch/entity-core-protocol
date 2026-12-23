@@ -1,6 +1,6 @@
 # Entity Core Protocol — Normative Specification
 
-**Version**: 0.8.4.1
+**Version**: 0.8.4.2
 
 **Status**: Active
 **Supersedes**: ENTITY-CORE-PROTOCOL-V4.md
@@ -109,7 +109,7 @@ A `system/hash` is a flat byte string. The leading bytes encode the format (enco
 | 0x7F–0xEF | — | — | — | Reserved (future) |
 | 0xF0–0xFD | — | — | — | Experimental range |
 | 0xFE | — | — | — | Reserved (mirror of `key_type` experimental slot if needed) |
-| 0xFF | — | — | — | Reserved for protocol use — DO NOT allocate as a `content_hash_format` (varint expansion, §1.5) |
+| 0xFF | — | — | — | Reserved for protocol use — SHALL NOT be allocated as a `content_hash_format` (varint expansion, §1.5) |
 
 **The `Status` column has normative force — this paragraph is its single home, for this table and §1.5's `key_type` table `[MUST]`.**
 
@@ -153,9 +153,9 @@ Implementations MUST validate total byte length matches format code.
 
 The `content_hash` address space is the tuple `(format_code, digest)`: the format byte is part of the address, not a routing key (consistent with the universal address space of §1.4). When an implementation receives a `system/hash` reference, it inspects the leading varint (format_code), selects the corresponding decoder/verifier from its supported set, and processes the digest. Cross-format references between supported formats are not conflicts — they are normal address resolution. An implementation that does not support a referenced format code returns `unsupported_content_hash_format` (§4.7).
 
-**Varint expansion (normative).** The integer value `255` is reserved on both the `content_hash_format` axis (this section) and the `key_type` axis (§1.5) and SHALL NOT be allocated as an algorithm code. Encodings with leading-byte value `≥ 0x80` are normal multi-byte LEB128 sequences per §7.3 and implementations MUST decode them correctly even when no current production allocation exceeds `0x7F`.
+**Varint expansion:** the reservation of `255` on both axes, §1.2's and §1.5's tables; how a code above `0x7F` is encoded and decoded, §7.3.
 
-**Peer home (content) format.** The content store is an address space keyed by `(content_hash_format, digest)`. A peer authors its own content — stored entities, trie nodes, revision entries, handler-produced results, and **all derived/substrate state it persists (blobs, indexes, derived paths, content-store entries)** — under its **home format**, a deployment property defaulting to `content_hash_format = 0x00` (SHA-256, the §1.2a floor). A peer's persistent state is **uniformly** its home format, with **one named exception** — the peer's own `system/peer` identity entity, which is authored and stored at the ECFv1-SHA-256 floor whatever the home format (§4.5a item 1a). Authoring substrate under the *negotiated-active* format of whatever connection happened to write it (so that the same logical content lands at two hashes) is **non-conformant**. Per-connection wire/identity-surface entities still follow the active format (§4.5a); that is a separate surface. A peer MAY select a different validated home format; doing so places that peer's content in a **distinct address space** that does not dedup or converge with the SHA-256 space (or any other format's space) — content addressing's shared-space benefits (dedup, convergence, the universal tree) hold only *within* one format. The home format is distinct from a connection's **active format** (§4.5): the active format governs the per-connection wire/identity surface and is negotiated; the home format governs where the peer's content lives and is the peer's own choice. A single-format network (all peers one home format) shares one content address space and is the recommended deployment; mixing home formats across peers is the experimental two-address-space mode (§1.2a, §1.5).
+**Peer home (content) format.** The content store is an address space keyed by `(content_hash_format, digest)`. A peer authors its own content — stored entities, trie nodes, revision entries, handler-produced results, and **all derived/substrate state it persists (blobs, indexes, derived paths, content-store entries)** — under its **home format**, a deployment property defaulting to `content_hash_format = 0x00` (SHA-256, the §1.2a floor). A peer's persistent state is **uniformly** its home format, with **one named exception** — the peer's own `system/peer` identity entity, which is authored and stored at the ECFv1-SHA-256 floor whatever the home format (§4.5a item 1a). Authoring substrate under the *negotiated-active* format of whatever connection happened to write it (so that the same logical content lands at two hashes) is **non-conformant**. Per-connection wire/identity-surface entities still follow the active format (§4.5a); that is a separate surface. A peer MAY select a different validated home format; doing so places that peer's content in a **distinct address space** that does not dedup or converge with the SHA-256 space (or any other format's space) — content addressing's shared-space benefits (dedup, convergence, the universal tree) hold only *within* one format. The home format is distinct from a connection's **active format** (§4.5): the active format governs the per-connection wire/identity surface and is negotiated; the home format governs where the peer's content lives and is the peer's own choice. Which deployment is recommended, and what mixing home formats across peers costs: §1.2a.
 
 ### 1.2a Content format: standard compliance and the price of divergence
 
@@ -480,7 +480,7 @@ Future `key_type` allocations SHALL declare canonical `hash_type` at allocation 
 | 0x0B–0xEF | — | Reserved (future real algorithms) |
 | 0xF0–0xFD | — | Experimental range (deployments may allocate without coordination) |
 | 0xFE | experimental-test | **Experimental** — path-exercise stub (no sign/verify); deployment-local like the `0xF0–0xFD` range |
-| 0xFF | — | Reserved for protocol use — DO NOT allocate as a `key_type` (varint expansion, §1.2) |
+| 0xFF | — | Reserved for protocol use — SHALL NOT be allocated as a `key_type` (varint expansion, §1.2) |
 
 Impls receiving a `key_type` they do not support MUST return `400 unsupported_key_type` (§4.7) — and a **Reserved** `key_type` is one no peer supports (§1.2's `Status` force, which governs this table too); for `0xFE` (or any other experimental allocation), refusal is conformant — only impls participating in the conformance suite agility-validation path implement `0xFE`. **Where this binds `[MUST]`:** a peer refuses an unsupported `key_type` where it must **verify** the identity — a `peer_id` field at `hello` or `authenticate` (§4.7 step 7). A `peers` value, a policy `peer_pattern` and a path segment are judged by this section's tables, never by which algorithms the peer implements (`is_canonical_peer_id`, `in_declared_form`, §5.2), so a declared-form `0xFE` id is a peer-id there on every peer.
 
@@ -673,7 +673,7 @@ system/type := {
 
 Types are stored at `system/type/{type_name}` in the entity tree.
 
-The type extension (EXTENSION-TYPE.md, planned) adds a `constraints` field interpreted as an open-type extension field (§2.10).
+Value constraints: §2.3.
 
 ### 2.2 Field Specification
 
@@ -826,7 +826,7 @@ How an entry's map key and its entity's `content_hash` are bound: `included` abo
 
 **Protocol scope.** The `included` map on `system/protocol/envelope` is for protocol-relevant entities: capabilities, identities, signatures, delegation chains, and entities directly referenced by protocol fields (e.g., hash references in EXECUTE `params`). Handlers returning multi-entity results — where the result bundles domain entities alongside the primary response — SHOULD use `system/envelope` (§3.1.1) as the result type, with domain entities in that inner envelope's own `included`. This keeps the outer protocol envelope focused on transport and authorization concerns.
 
-**Wire transport optimization**: On the wire, implementations **MUST** validate each included entity's content_hash individually per entity fidelity (§1.8). Implementations are **NOT REQUIRED** to compute or validate the envelope's own content_hash during transport.
+**Wire transport optimization**: How each included entity's `content_hash` is validated on the wire: §1.8 item 1. Implementations are **NOT REQUIRED** to compute or validate the envelope's own content_hash during transport.
 
 #### 3.1.1 General Envelope
 
@@ -993,7 +993,7 @@ Error codes are scoped per handler — connection errors (§4.7), tree errors (E
 - **500** — **not drivable by a conformance client.** A conformant peer cannot be made to fail internally on demand over the wire, so this row is satisfied by a **source audit** of the implementation's emit sites at a named commit, not by a `validate-peer` check.
 - **400 / 403** — by the enumerated specific sets and the authorization-path paragraph below.
 
-**Authorization-path code discipline (normative).** A request-time authorization `DENY` (§5.2) MUST be surfaced with `status` per §5.2 (403 default; the single `unresolvable_grantee → 401` carve-out; revocation is **403 `capability_revoked`** everywhere) and `result.data.code` set to the authorization domain's defined code — `capability_denied` by default, or the more-specific code §5.2a's verdict table assigns the failing surface, which is the one list of those codes. Implementations MUST NOT surface a generic catch-all default (e.g. `verification_failed`) on an authorization path; the catch-all is a sign that an authorization failure escaped its defined code. **`403 permission_denied` is not a code on this path and not a fifth member of this set**: it is §6.8's refusal when the executing handler's own grant is missing or invalid, which is not a §5.2 DENY of the caller. The §3.3 status row is the single source of truth for `status`; the core's authorization codes are listed once, in §5.2a (an extension's own live in its home, e.g. EXTENSION-ROLE.md §5.5), and this paragraph and the §3.3 403 row point there rather than restating the set. Enforcement vectors: GUIDE-CONFORMANCE §9 capability-handler row, `AUTHZ-*` matrix.
+**Authorization-path code discipline (normative).** How a request-time authorization `DENY` is surfaced, its `status` and its `code`: §5.2's verdict-to-status mapping and §5.2a. Implementations MUST NOT surface a generic catch-all default (e.g. `verification_failed`) on an authorization path; the catch-all is a sign that an authorization failure escaped its defined code. **`403 permission_denied` is not a code on this path and not a fifth member of this set**: it is §6.8's refusal when the executing handler's own grant is missing or invalid, which is not a §5.2 DENY of the caller. The §3.3 status row is the single source of truth for `status`; the core's authorization codes are listed once, in §5.2a (an extension's own live in its home, e.g. EXTENSION-ROLE.md §5.5), and this paragraph and the §3.3 403 row point there rather than restating the set. Enforcement vectors: GUIDE-CONFORMANCE §9 capability-handler row, `AUTHZ-*` matrix.
 
 **Result carrier and dispatch-surface equivalence (normative).** A handler's `result` is an entity of the operation's declared `output_type`. When a handler returns a **multi-entity result** — domain entities bundled alongside the primary response — the result entity MUST be a `system/envelope` (§3.1.1) carrying those entities in its own `included` map; the outer protocol envelope's `included` is reserved for protocol entities (capabilities, identities, signatures — §3.1). This is the cross-peer wire contract: a peer receiving an `EXECUTE_RESPONSE` for a multi-entity op MUST find the domain subtree in the result envelope's `included`, never in an out-of-band channel. A handler's result MUST be identical regardless of dispatch surface — external EXECUTE (wire `EXECUTE_RESPONSE`), internal sub-dispatch (one handler invoking another in-process), or remote dispatch to another peer. In particular, a `system/envelope` result's `included` subtree MUST be preserved on every surface; internal and remote dispatch MUST NOT drop it or collapse the result to a subset of its fields. Consumers that dispatch handlers internally and read the result back — notably `compute/apply` (EXTENSION-COMPUTE.md §4.1) for navigation/materialization and continuation chains (EXTENSION-CONTINUATION.md §2.1) forwarding a result to the next step — therefore receive the complete result an external caller would. The in-process representation of a result is implementation-private; only the cross-surface equivalence and the `system/envelope` wire carrier are normative.
 
@@ -1350,7 +1350,7 @@ The `request` operation accepts a `system/capability/request` describing the des
 
 **Cap-pattern peer references.** A `peers:` IdScope value is a **flat peer-id** — a bare Base58 identifier or the wildcard `*`, never a path `[MUST]` — in the one form §1.5 admits for its `key_type` `[MUST]`. Two normative behaviors:
 
-1. **At mint** — `configure`, `request` and `delegate` MUST refuse a `peers` value that is neither `*` nor a peer-id: `400 invalid_request` when it does not decode as a peer-id, `400 unsupported_key_type` when it decodes in a form §1.5 does not admit — ordered after the other readability defects of the grant-readability rule above, of which this is the `peers` instance. Stored policy and minted capabilities therefore carry only peer-ids.
+1. **At mint:** rule 1 of *A grant the verifier cannot read grants nothing* above, of which a `peers` value is one instance.
 2. **At comparison** — the comparand is the peer under test, `extract_peer(execute.uri, local_peer_id)` (§5.2), matched against the scope by literal equality per the id-scope grammar above. A **received** capability is signed and its bytes cannot be rewritten, so a verifier does not repair one: **a grant whose `peers` scope holds a value that is neither `*` nor a peer-id satisfies no dispatch `[MUST]`** — the `peers` instance of the grant-readability rule above — whether the value sits in `include` or in `exclude`, and **a comparand that is not a peer-id satisfies no grant `[MUST]`**; `NO_PEER` (§5.2 `extract_peer`) is not a peer-id. One disposition serves both scope positions and fails closed in both: authority is never computed from a scope the verifier cannot read.
 
 Whether §5.4's path transforms apply to a `peers` value: the *id-scope pattern grammar* above.
@@ -1707,7 +1707,7 @@ system/transport := {
 
 Stored at `system/transport/{protocol}` for local transports. A remote peer's published transports are profiles at `system/peer/transport/{peer_id_hex}/{profile-id}`, where `{peer_id_hex}` is the lowercase hex of the publishing peer's identity entity's content hash; `EXTENSION-NETWORK` §6.5.1a defines the profile.
 
-**`channel` names the binding, and an address is dialed only over the binding it names `[MUST]`.** §4.0a is the rule's home. Absent means `ecs`, the floor binding, so an address published without the field keeps its meaning; giving up confidentiality is a choice, made by writing `"plain"`. No registered binding runs over a datagram transport (§4.0a), so `protocol` names no datagram transport. **A binding runs inside the ordered byte stream its transport provides** — a TCP connection, a WebSocket's binary messages in order, a QUIC stream, a reliable ordered WebRTC data channel (§4.0) — and `channel` names it on each. A transport's own security (`wss://`, QUIC's TLS, WebRTC's DTLS) is beneath the binding and proves nothing for §4.6.
+**What `channel` names, what its absence means, and over which binding an address is dialed:** §4.0a. No registered binding runs over a datagram transport (§4.0a), so `protocol` names no datagram transport. The ordered byte stream a binding runs inside, on each transport: §4.0. Why a transport's own security proves nothing for §4.6: §1.12.
 
 *WebSocket addresses.* The `system/transport/websocket` entity's `addresses` field carries full WebSocket URLs (e.g., `"ws://192.168.1.42:4041"`, `"wss://peer.example.com/ws"`). Peers discover a remote WebSocket endpoint by reading that peer's `websocket` profile under `system/peer/transport/{peer_id_hex}/` (§4.0a, `EXTENSION-NETWORK` §6.5.1a). Whether to use TLS (`wss://`), a dedicated port, or a path on a shared port is an operational decision — the transport entity carries the complete URL regardless of topology. A `wss://` URL's TLS is transport beneath the channel binding (§4.0a), not a binding, and no property of this protocol rests on it (§1.12).
 
@@ -1909,7 +1909,7 @@ The binding protects and delimits each message (§4.0a) and declares its largest
 **A peer that wants browser dialers SHOULD accept `ecs` over a WebSocket** (`EXTENSION-NETWORK` §6.5.2b). A browser on a secure page reaches it only over `wss://`, with a certificate the browser trusts. That certificate is a deployment property this document cannot require. For a peer that serves the WebSocket listener:
 
 - **The WebSocket listener is not the TCP listener.** A byte stream on the TCP listener that does not open with a binding's opening, an HTTP request line included, is still closed with no byte (above).
-- **Where the address goes.** A peer that publishes its own transport profiles (`EXTENSION-NETWORK` §6.5.1a) publishes this one, as a `websocket` profile at `system/peer/transport/{peer_id_hex}/{profile-id}`, where `{peer_id_hex}` is the hex of the identity entity's content hash (§3.5). Publication itself stays that extension's SHOULD.
+- **Where the address goes.** A peer that publishes its own transport profiles (`EXTENSION-NETWORK` §6.5.1a) publishes this one, as a `websocket` profile; where a profile is stored, §3.13. Publication itself stays that extension's SHOULD.
 - **No unspecified host.** A published address names a host a dialer can reach. An unspecified address (`0.0.0.0`, `::`) is never published.
 
 **What a binding that is not secure costs.** Over `plain`, §1.12's P-2, P-3 and P-5 do not hold: the session loses confidentiality, and a request can be presented again within its signed lifetime (§4.2a). Each end's identity, the declarations, authority and responses do not rest on the channel and hold unchanged.
@@ -1949,7 +1949,7 @@ The binding's exchange (§4.0a) establishes the channel; `T( … )` is a frame i
   this path and the named operation is not implemented, which is that row exactly. **`400
   invalid_request` is NOT conformant for this input** — it says the request was malformed, and a
   well-formed call to an unimplemented operation is not.
-- EXECUTE targeting this path MUST be accepted without `author` or `capability` fields.
+- What a connect EXECUTE carries: §4.2a; how its members are judged: §4.7 step 4.
 - How a request to any other path is authenticated and authorized: §5.1 and §5.2a.
 - **After establishment, a connect operation the state forbids is refused by §4.7's refusal order, step 3.** A second `authenticate` is **409 `connection_already_established`**; an implemented keepalive operation is **served**, per the second bullet.
 - **The authenticate exchange delivers the granter's current grant for that identity under its current policy.** A granter MAY return a previously minted token only if it is unexpired, unrevoked, its issuance record is held (§5.1), grants the same scope, and was minted under the session's active format (§4.5a item 5). `connect:renew` (§4.4) delivers the same on a live session. The token it mints, at `authenticate` or `renew`, is recorded before the response is sent (§5.1). **A token a fresh mint replaces is revoked `[MUST]`.** When the granter records a freshly minted handshake token for a remote identity (at `authenticate` or `renew`), it revokes (§5.1), in the same step, every handshake token it has recorded for that identity that is unexpired and unrevoked. Whether an earlier token's response was delivered does not matter. So a granter holds at most one live handshake token per remote identity. This holds at both ends of a handshake: a token the dialing peer delivers to the peer it dials (§4.4, *Both ends grant by one rule*) is a handshake token that peer holds.
@@ -2401,7 +2401,7 @@ A **pre-admission refusal** is the refusal of an inbound frame **before it becom
 
 **The table assigns CODES; it does not define the CLASS `[MUST]`.** Membership is decided by the boundary in this section's first sentence — *the refusal of an inbound frame before it becomes an admitted request* — and **every member carries the frame obligation whether or not its cause has a row here.** A cause absent from this table is a cause whose code is assigned by its own section, never a refusal exempt from answering. **Adding a row is how a code is pinned; it is not how a member is admitted.**
 
-**`400 non_canonical_ecf` is NOT conformant on the framing arm `[MUST]`, and the framing arm is bytes that DO NOT DECODE `[MUST]`.** §4.7 defines that code for **non-canonical ECF** — bytes that decode as CBOR and are not canonical, of which a major-type-6 item in a data-field position (`ENTITY-CBOR-ENCODING.md` §6.3) is one member — and *"your bytes are truncated"* is not *"re-encode."* This is §5.2a's ruling for the adjacent arm, generalized: **the code selects the caller's remedy**, so a code that is merely in the right family is still wrong. **The two rules partition the input and do not overlap:** bytes that do not decode into CBOR at all are this section's framing arm, `400 invalid_request`; bytes that decode and carry a forbidden tag are §6.3's, `400 non_canonical_ecf`, and that refusal is a pre-admission refusal governed by this section's frame obligation like any other member.
+**Which code answers bytes that do not decode, and which answers bytes that decode and are not canonical:** §4.7's `non_canonical_ecf` and `invalid_request` rows.
 
 Each member's own section restates this rule and names this section as its authority, so the set is a grep rather than a re-derivation.
 
@@ -2452,7 +2452,7 @@ holds_issuance_record(h, ctx):
   return record is not null and record.content_hash == h
 ```
 
-A store failure reading a marker fails the operation with `500 storage_error`; it is never read as a marker that is absent.
+A store failure reading a marker: `marker_exists` above.
 
 **`is_revoked` walks the links of the chain it is given:** for a request, the chain §5.2 step 3 collected from the request's `included`; for authority a handler stored, what the handler persisted (§6.5). Its marker reads (`ctx.entity_tree`) are the peer's own facts and read the store. `resolve` itself reads the request's view (`ctx`): the store plus what the request's `included` carries, for that dispatch only (§6.5); for a request every link is in `included` once step 3 has passed, under the hash the store would hold it by, so the store decides nothing there. A negative cache of revocation state is permitted only if every marker write invalidates it synchronously.
 
@@ -3207,7 +3207,7 @@ The table below enumerates the surfaces a `verify_request` evaluation can DENY o
 
 > **A decode-boundary refusal's emission:** §4.11.
 >
-> ⚠ **The code above is THIS arm's, not the class's `[MUST]`.** `400 hash_mismatch` answers a **resolution-integrity** refusal — a `included` key that does not bind to its entity. It is the wrong answer for bytes that were never hashed: a frame that does not decode into an Envelope at all is **`400 invalid_request`** (§4.7, §4.11). The **grantee** arm is the existing `401 unresolvable_grantee` carve-out, unchanged: a grantee that does not resolve is a chain refusal, not a key that failed to bind.
+> **The codes of the neighbouring arms** (a frame that does not decode; a grantee that does not resolve): §4.7's partition of the input by remedy, and §5.2's carve-out.
 
 Conformance: `validate-peer`'s `security` and `authz` categories assert these exact (status, code) tuples; conformance vectors `AUTHZ-DELEGATE-GRANT-1`, `AUTHZ-DENY-DEFAULT-1`, `AUTHZ-SCOPE-EXCEEDS-1`, `AUTHZ-GRANTEE-1`, `AUTHZ-REVOKED-1`, `AUTHZ-NO-CATCHALL-1`, `AUTHZ-EXPIRED-1` and `chain_mid_link_expiry_denied` pin the authz rows; the security category pins the auth rows.
 
@@ -3505,7 +3505,7 @@ Where both checks are available, a peer satisfies this rule by deriving its subj
 any other way. **Neither is made redundant by the other** and this document does not mandate two sites:
 a peer deriving every subject from `effective_targets` is conformant with one.
 
-4. **Leading slashes required.** All canonicalized paths start with `/` (§1.4). The canonical form is `/{peer_id}/rest/of/path`. Peer-relative paths (`rest/of/path`) are resolved to absolute form by canonicalization (§5.4). Pattern matching operates on absolute paths and absolute patterns.
+4. **Leading slashes required:** the canonical form, §1.4; how a path and a pattern are made absolute before matching, `canonicalize` and `matches_pattern` above.
 
 The initial grants (§4.4) demonstrate structured grants.
 
@@ -3733,7 +3733,7 @@ verify_capability_chain(capability, included, local_peer_id):
   return ALLOW
 ```
 
-**Behavioral note — error precedence.** The leaf's `grantee` tests (§5.2) precede the walker. Of the rest, a collection error (`ChainUnreachable`, `ChainTooDeep`, or `UnsupportedHashFormat` for a `parent` under a format the peer does not run) takes precedence over per-level validation — e.g., bad signature at level 0 AND unreachable parent at level 1: the walker errors before validation runs. The annotations on the walker's errors are `verify_request`'s; `check_creator_authority` answers a different question with the same walker, and its callers map its outcomes. Both fail closed; the difference is which error code fires.
+**Behavioral note — error precedence.** The order of the leaf's `grantee` tests, chain collection and per-level validation is §5.2's *The order*. The annotations on the walker's errors are `verify_request`'s; `check_creator_authority` answers a different question with the same walker, and its callers map its outcomes. Both fail closed; the difference is which error code fires.
 
 **Root trust.** Root capabilities MUST be granted by the local peer — the granter's identity entity MUST have `peer_id == local_peer_id`. **A root the local peer signed is honored only while the local peer holds its issuance record of it (§5.1).** The record is checked as its own step, after revocation of every link (§5.2 step 4b): with no record, `403 capability_denied`. For a multi-sig root, the local peer holds its record of having signed it. Where root trust is relaxed (the presented-authority arm, §1.4), the check of the record is relaxed with it: it is the issuer's, made where the chain is checked against the issuer. The peer is the sole root authority for its own capabilities. **For a multi-sig root** (granter is a `system/capability/multi-granter`), this invariant generalizes to: the local peer MUST be in the cap's `signers` set AND MUST have signed (M6 above). The K-of-N group jointly authorizes the cap *at issuance*; subsequent use is locally rooted — this primitive is about who jointly authorized the cap, not about who can use it from where. (So joint-account/escrow consumers each hold their *own* multi-sig cap rooted at their own runtime peer, referencing the same logical joint authority; cross-peer use of another participant's cap is not a model this primitive supports — that would need polymorphic grantee, which is out of scope.) The peer issues root capabilities during connection setup (§4.4) and through its capability management logic. All subsequent capabilities trace back to these peer-issued roots through delegation chains. The peer controls what grants it issues and to whom — a connecting peer's identity, group membership, or role can inform the initial grant, but the local peer is always the granter.
 
@@ -4901,7 +4901,7 @@ Frame received
         NOT a bare close — that is indistinguishable from a network fault.
 ```
 
-Connection pre-authorization is the sole dispatch special case. All other inbound requests follow the same path: canonicalize the URI path (§1.4), refuse an invalid path (**400 `invalid_path`**) and a foreign namespace (**400 `invalid_request`**), then verify integrity, admit the resource's paths, resolve the handler (tree walk), check permission (all four grant dimensions), resolve the handler grant, test operation-existence, build the execution context, and dispatch. **The address precedes verification in every connection state `[MUST]`.**
+Connection pre-authorization is the sole dispatch special case. Every other inbound request follows the chain above, in §5.2's order. **The address precedes verification in every connection state `[MUST]`.**
 
 **Operation-existence is tested INSIDE the handler step, after `check_permission` `[MUST]`.** The chain above places *Handler processes operation* after *Check permission*, and that order is normative rather than illustrative. An implementation MUST NOT answer **`501 unsupported_operation`** to a request whose operation `check_permission` would refuse: the `operations` dimension is one of the four that step evaluates, so a request naming an operation outside the caller's grant is **`403`**, whether or not the handler implements it. `501` is reached only where permission **passed** and the resolved handler does not implement the named operation.
 
@@ -5445,7 +5445,7 @@ Ed25519 is the production signing algorithm. The §1.5 `key_type` seed table als
 
 **One encoding `[MUST]`.** An encoder emits the minimal encoding of a varint and a decoder refuses any other. A varint of more than one byte whose final byte is `0x00`, or of more than nine bytes, is malformed: at a `peer_id` field or as a `content_hash`, **400 `invalid_request`**; in a scope, an unreadable value.
 
-**Multicodec-style varint encoding (normative).** All format-code fields in this protocol — hash format codes (§1.2), peer-ID `key_type` and `hash_type` (§1.5) — are encoded as multicodec-style LEB128 varints. Encoding rules: codes 0–127 (`0x00`–`0x7F`) encode as a single byte with no continuation bit set; codes 128–16383 encode as 2 bytes (continuation bit set on the first byte); etc. The currently allocated code values are all < 128 and encode byte-for-byte identically to a 1-byte fixed-width field; future code allocations beyond `0x7F` extend to 2-byte varints naturally without a wire-format break for existing values.
+**Multicodec-style varint encoding (normative).** All format-code fields in this protocol — hash format codes (§1.2), peer-ID `key_type` and `hash_type` (§1.5) — are encoded as multicodec-style LEB128 varints. Encoding rules: codes 0–127 (`0x00`–`0x7F`) encode as a single byte with no continuation bit set; codes 128–16383 encode as 2 bytes (continuation bit set on the first byte); etc. The currently allocated code values are all < 128 and encode byte-for-byte identically to a 1-byte fixed-width field; future code allocations beyond `0x7F` extend to 2-byte varints naturally without a wire-format break for existing values. Implementations MUST decode a multi-byte varint correctly even when no allocated code exceeds `0x7F`.
 
 This format is a strict subset of multicodec encoding (used by IPFS / libp2p / Filecoin), with our private code subset rather than the official multicodec table. Tools that decode multicodec varints decode our codes without modification (they see "code N of unknown codec," but the decoding succeeds). DID-ecosystem interop — if pursued — uses the DID Bridge pattern (DID Document Multikey encoding lives inside verification methods, not in the DID itself); the bridge handles encoding without any further internal format change.
 
@@ -5489,7 +5489,7 @@ peer_id_of(peer):
 
 **A `system/peer`'s `peer_id` is derived, never read `[MUST]`.** Every algorithm that needs the identity of a resolved `system/peer` — §5.5's root checks, §6.5's signature storage — calls `peer_id_of`. `key_type_code` is §1.5's mapping from the `system/peer.data.key_type` string to its code; an unallocated string maps to null, and each call site treats a null `peer_id` as it treats an unresolvable entity (a root check denies; ingestion does not bind). An implementation MUST derive with the same `key_type` table it verifies signatures with: a recovery narrower than that table does not fail — it binds a signature at a different path, and the later lookup misses.
 
-For Ed25519 (`key_type=0x01`, `hash_type=0x00` identity-multihash), `data` is byte-for-byte `bytes([0x01, 0x00]) || public_key` — the digest IS the raw public_key (see §1.5). For algorithms with SHA-256-form canonical (Ed448, ML-DSA-65, etc.), `digest = SHA-256(canonical_pubkey_encoding)` per the §1.5 table.
+The digest for each `key_type`: `derive_peer_id` above and §1.5's canonical-form table.
 
 A `hash_type` other than the `key_type`'s canonical one — including the pre-v7.64 SHA-256 form for Ed25519 — is not a peer-id (§1.5). Implementations MUST construct using the canonical `hash_type` per the §1.5 table and MUST refuse any other form on decode. The varint reframing is wire-compatible with the prior fixed-width encoding for all current single-byte values and provides forward-compatibility for future code allocations beyond `0x7F`.
 

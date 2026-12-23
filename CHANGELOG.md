@@ -11,6 +11,18 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.2 — sixteen more restatements refer to their section; no answer moves
+
+- **One statement per rule, continued.** Sixteen more passages that restated a rule stated elsewhere now
+  refer to the section that states it, in §1.2, §2, §3.1, §3.3, §3.6, §3.13, §4.0a, §4.2, §4.11, §5.1,
+  §5.2a, §5.4, §5.5, §6.5 and §7.4. Each agreed with its section, so a peer built from either answers
+  the same.
+- **Three sections now carry the rule word their restatement carried.** The reserved code `0xFF` "SHALL
+  NOT be allocated" on both the `content_hash_format` axis (§1.2) and the `key_type` axis (§1.5), and
+  §7.3 says implementations MUST decode a multi-byte varint even when no allocated code exceeds `0x7F`.
+  Each rule was already in force through its restatement; it is now stated in its section.
+- **Line numbers did not move** from `0.8.4.1`.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.1 — the text moved; seven answers follow the section that states them
 
 **The fourth component marks moved text.** It is not a release number: `0.8.4.1` is the `0.8.4` text
