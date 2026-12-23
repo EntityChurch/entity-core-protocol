@@ -2,10 +2,9 @@
 
 **Status**: Active
 
-> **Version:** each specification in `specs/` carries its own `**Version**:` header, and that
-> header is authoritative for that document. This file deliberately does not restate one — the
-> restatement it used to carry was two releases stale. `CHANGELOG.md` is the record of what
-> changed and whether it can break an existing implementation.
+> **Release:** 0.8.5. Each specification in `specs/` carries its own `**Version**:` header, and
+> that header is authoritative for that document. `CHANGELOG.md` is the record of what changed
+> in each release and whether it can break an existing implementation.
 
 **The irreducible protocol every peer must speak.** This is the mandatory convergence layer of
 the Entity system: the wire format, the type system, the identity / capability / dispatch core,
