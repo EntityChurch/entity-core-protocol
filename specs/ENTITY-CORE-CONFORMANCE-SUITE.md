@@ -1,6 +1,6 @@
 # Entity Core Protocol — Conformance Suite
 
-**Version**: 1.3
+**Version**: 1.4
 **Status**: Active
 **Kind**: normative-spec
 **Authority**: binding
@@ -45,7 +45,7 @@ The `concurrency` category exercises §4.8/§6.11 correctness *and*, via its T2.
 
 ## 5. The type floor
 
-**Oracle scoring.** Under `--profile core`, `type_system` matches the 54, and §9.5's conditional class at a peer that registers its handler (`system/type`, `system/signature`); any other type outside the floor, and the conditional class at a peer that does not register its handler, is matched-if-present, not-a-FAIL-if-absent. A published type is matched against its home (§9.5): the core's block, by §9.5's published-entity rule, or `ENTITY-NATIVE-TYPE-SYSTEM.md`'s definition.
+**Oracle scoring.** Under `--profile core`, `type_system` matches the 54, and §9.5's conditional class at a peer that registers its handler (`system/type`, `system/signature`); any other type outside the floor, and the conditional class at a peer that does not register its handler, is matched-if-present, not-a-FAIL-if-absent. **A row that drives a conditional handler's operation, at a peer that does not register that handler, is not-applicable, with the handler named `[MUST]`.** The check establishes it by the probe's answer, `404 handler_not_found`; such a row is not a pass and is not counted in the figure. A probe a handler answers runs the row. A published type is matched against its home (§9.5): the core's block, by §9.5's published-entity rule, or `ENTITY-NATIVE-TYPE-SYSTEM.md`'s definition.
 
 ## 6. The extensibility hooks
 

@@ -11,6 +11,57 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.15 — when a host dials is the host's: `open_connection_only` leaves the core
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ `open_connection_only` is removed from the execution context** (§6.8). 0.8.4.12 added it. The core no longer
+  says which of a peer's own dispatches may begin a session: that is a choice about how a host schedules its own work,
+  the field was never on the wire, and no peer could observe another honouring it. A peer that built it may keep it as
+  a local mode of its own dispatcher.
+- **⚠ `no_open_connection` is removed** (§6.12, §3.3's 503 row). It is no longer a core code.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.14 — the code names what the peer cannot do: a `params` it cannot hash, and a key it cannot verify
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ A `params` whose `content_hash` is under a format the peer does not run is `400 unsupported_content_hash_format`**,
+  never `400 invalid_request` (§5.2 *How deep member types goes*, §1.8, §3.4, §4.7 step 1a, §5.2a). It is judged at member
+  types, after every member is well-typed, so a mistyped member still answers `400 invalid_request` first. A format the
+  peer runs is one in its own set, never one a session advertised.
+- **⚠ An identity whose `key_type` the peer does not verify is `400 unsupported_key_type` wherever a verdict rests on
+  verifying it alone** (§1.5 *Where this binds*, §5.2, §5.5, §5.2a): a request's `author` and a single-sig `granter` in a
+  chain join `hello`/`authenticate`'s `peer_id` and `keep`'s `signer`. A `key_type` string the table does not list is
+  refused the same. In a multi-granter, such a signer is not counted, and nothing is refused for it. A chain root is
+  the exception: root trust denies first, `403 capability_denied`.
+- The receive boundary's hash-format cause reads the root's and every `included` value's `content_hash` and every
+  `included` key (§4.11, §4.7 step 1, `verify_request`'s precondition). A hash inside a `data` is judged where its reader
+  reads it.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.13 and `ENTITY-CORE-CONFORMANCE-SUITE` 1.4 — an entity-native handler runs the expression `register` recorded, a caveat binds delegation from its carrier, and the chain step runs its passes in one order
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ An entity-native handler runs only the expression `register` recorded `[MUST]`** (§3.7, §6.1, §6.2, §6.8).
+  `system/handler` gains an optional `expression`, the content hash bound at `expression_path` when `register` ran.
+  Dispatch refuses a binding with another hash, or one where `register` recorded none, `403 permission_denied`,
+  without invoking the evaluator. A party that can write the path and cannot `register` can no longer change what runs
+  under the handler's grant. A handler's body is changed by `register`.
+- **⚠ An unknown, unreadable or mistyped delegation caveat denies every link delegated from its carrier, never the
+  carrier itself** (§5.7). A presented link is no longer refused for its own caveats.
+- **⚠ The chain step runs §5.5's passes, in order** (§5.2 *The order*): the structural tests over every link, then the
+  format of every address over every link, then the root's trust, then link by link from the leaf. On an input that
+  faults in two passes, the earlier pass's code is emitted.
+- **A bignum never reaches a token on the wire** (§5.6 *Ingest*): it is a CBOR tag, refused at the frame,
+  `400 non_canonical_ecf`. The ingest rule is reached there by a negative integer or a value of another type.
+- **The signature handler is required only of a peer that hosts a handler whose operations keep a signature for a
+  caller** (§6.2). A peer's own keeping is a peer-level write under `keep`'s contract.
+- **A tree-as-trust-root seed entry has no issuance record** (§6.9a item 4); each token minted from it is recorded at
+  its mint.
+- **⚠ Suite §2:** a row that drives a conditional handler's operation, at a peer that does not register that handler,
+  is not-applicable with the handler named, established by `404 handler_not_found`. It is not a pass and is not
+  counted in the figure.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.12 — a dispatch that may not dial passes the mark to every sub-dispatch, and never to the wire
 
 **Each item marked ⚠ changes an answer on the wire or what a peer must do.**
