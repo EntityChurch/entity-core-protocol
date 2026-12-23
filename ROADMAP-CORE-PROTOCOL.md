@@ -12,9 +12,10 @@ interoperate at the substrate.
 > **forward-looking, domain-scoped view**: the maturity ladder below and where each artifact
 > currently sits on it.
 
-**Protocol line:** V8 (Genesis tag `v0.8.0`) · **Floor:** `--profile core` **0-FAIL** at the
-Go/Rust/Python reference implementations and at keystone's generated peers that track the current
-text, re-measured at each release.
+**Protocol line:** V8, from Genesis `v0.8.0` · **Floor:** `--profile core`, implemented by the Go, Rust and Python
+reference implementations, written independently, and by a cohort of generated peers that share one generation
+process. Each publishes its own results, anchored on content digests, naming the core text it is built to; this
+document does not restate them.
 
 > **Versions are not restated here.** Each specification's own `**Version**:` header is
 > authoritative for that document, and the three move on independent ladders. The table below
@@ -27,16 +28,18 @@ text, re-measured at each release.
 ## The maturity ladder (recap)
 
 `M0 Proposed → M1 Ratified → M2 Landed → M3 Implemented → M4 Peer-converged (3-way) →
-M5 Validated (vectors) → M6 Keystone-converged (generated peers)`. The core specifications are
-at the strongest gate, **M6**: re-derived by keystone's generated peers in several languages as well
-as by the three reference implementations. The channel bindings are below it (table).
+M5 Validated (vectors) → M6 Keystone-converged (generated peers)`. The core specifications have
+reached the strongest gate, **M6**: re-derived by keystone's generated peers in several languages as well
+as by the three reference implementations. The text is still refined in small numbered steps, and each
+step is re-measured by the implementations, whose own results say which text each reaches. The channel
+bindings are below M6 (table).
 
 ## Artifacts & maturity
 
 | spec | version line | maturity | trajectory | role |
 |---|---|---|---|---|
 | `ENTITY-CORE-PROTOCOL` | `0.x` — carries the release number | **M6** | 🟢 floor stable | the spec — Layers 0–4; the universal-tree model (§1.4/§1.7) |
-| `ENTITY-CBOR-ENCODING` | `1.x` — independent | **M6** | 🟢 byte-stable v7.56→v7.77 | ECF — the wire contract (App-E conformance corpus) |
+| `ENTITY-CBOR-ENCODING` | `1.x` — independent | **M6** | 🟢 | ECF — the wire contract (App-E conformance corpus) |
 | `ENTITY-NATIVE-TYPE-SYSTEM` | `4.x` — independent | **M6** | 🟢 | core type system + native types |
 | `EXTENSION-TREE` | `4.x` — not in this repo | **M6** | 🟢 | **tree get/put = core** (§2); snapshot/diff/merge/extract/view ride along |
 | `ENTITY-CHANNEL-ECS` | `1.x` — independent | **M4** | 🟢 | the channel binding every peer implements (§4.0, §4.0a) |
@@ -50,13 +53,13 @@ as by the three reference implementations. The channel bindings are below it (ta
 
 ## Stages / phases
 
-**Stage — Substrate (DONE, M6).** Wire/type/identity/capability/dispatch/tree all converged
-across 15 generated peers + the 3 reference impls at 0-FAIL. This is the v1 floor and it is
-**closed**: the v7.65→v7.77 amendment line (peer-entity canonicalization, crypto-agility seed
-tables, authorization-error-code contract, concurrency gate, resilience + resource-bounds floor,
-verdict-determinism errata) all landed and re-converged. The protocol is feature-complete for v1.
+**Stage — Substrate (M6, refined in numbered steps).** Wire/type/identity/capability/dispatch/tree
+converged on the V7 line: the v7.65→v7.77 amendment line (peer-entity canonicalization, crypto-agility
+seed tables, authorization-error-code contract, concurrency gate, resilience + resource-bounds floor,
+verdict-determinism errata) landed and re-converged. The 0.8 releases since refine the same surface,
+proposal-first, and the implementations re-measure each one. It is current, not final.
 
-**Stage — Release normalization (IN FLIGHT).**
+**Stage — Release normalization (DONE, one item owed).**
 - **Naming normalization** — folded on the V7 line as v7.77 (kebab namespaces / snake keys).
 - **v7 → V8 cutover** — Genesis `v0.8.0` is the release marker; behaviorally a near-no-op
   (the naming work is already folded). *Forward item:* author the v7→v8 conversion doc (gap #7).
@@ -76,13 +79,13 @@ bounds landed (v7.75); P2 (perf shape) + P3 (distributed) are deferred, proposal
 ## What is NOT core (boundary note)
 
 The other extensions, the SDK, applications, and all guides are **not** in this domain — they
-are the optional "agree → interoperate" layer in `entity-system-architecture`. The only extension
-document here is TREE, because it defines the core get/put surface.
+are the optional "agree → interoperate" layer in `entity-system-architecture`. TREE is listed above
+because it defines the core get/put surface; its document is published in `entity-system-architecture`.
 
 ## Describing the core accurately
 
-- **The core is small and frozen, and its `--profile core` floor is re-derived in several
-  languages.** Say which evidence is which: keystone's generated peers share one generation
+- **The core is small, current rather than final, and its `--profile core` floor is re-derived in
+  several languages.** Say which evidence is which: keystone's generated peers share one generation
   lineage, so their agreement is consistency within that lineage, not independent convergence.
   The independent evidence is the three separately written reference implementations.
 - "Crypto agility" lives here as a *validated* surface (Ed448/SHA-384 seed tables), but the
