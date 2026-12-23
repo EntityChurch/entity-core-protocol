@@ -11,6 +11,33 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.1 — the text moved; seven answers follow the section that states them
+
+**The fourth component marks moved text.** It is not a release number: `0.8.4.1` is the `0.8.4` text
+cleaned, and it carries no new rule.
+
+- **History out of the normative text.** Version stamps, superseded wordings and notes on what an earlier
+  revision said are removed from `ENTITY-CORE-PROTOCOL`, `ENTITY-CBOR-ENCODING` and
+  `ENTITY-NATIVE-TYPE-SYSTEM`. No rule changes with them. `ENTITY-CBOR-ENCODING` and
+  `ENTITY-NATIVE-TYPE-SYSTEM` keep their version numbers.
+- **One statement per rule.** Thirty passages that restated a rule stated elsewhere now refer to the
+  section that states it.
+- **⚠ Seven of those restatements disagreed with the section they restated, and the section's rule now
+  applies.** A peer built from the restatement can answer differently. Three are visible on the wire:
+  - **`403 scope_exceeds_authority` is not limited to `request`, `configure` and `delegate`.** It is the
+    refusal for every mint at a caller's request, including a handler's grant at `register` (§6.2,
+    *Mints at a caller's request*).
+  - **A handler never substitutes its own grant on a caller-specified path, for a read as well as a
+    write** (§6.8, *Caller-specified paths*).
+  - **A `capability:request` is bounded by the matched policy entry as well as by the caller's presented
+    capability** (§6.2, *Evaluation contract for `request`*).
+
+  The other four: what a caller learns at a `CLOSE` (§4.0, §4.2a), the codes for an unauthenticated or
+  uncovered request off the connect path (§5.1, §5.2a), the two-level authorization model's dimensions
+  (§5.4), and the serve bound as the ceiling on handler-level scoping (§6.8, §6.3).
+- **Line numbers moved.** Lines left empty by the removals are dropped, so a `0.8.4` line number does not
+  address `0.8.4.1`. Cite by section.
+
 ## [0.8.4] — 2026-12-02
 
 **Six documents, six version lines.** Each specification's `**Version**:` header is a claim about

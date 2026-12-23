@@ -2134,8 +2134,6 @@ Each primitive's data is `{"name": "<path>"}`. The ECF encoding is a single-entr
   "content_hash": h'00...'
 }
 
-; system/type/constraint — moved to type extension (EXTENSION-TYPE.md), no longer a bootstrap type
-
 ; system/hash
 {
   "type": "system/type",

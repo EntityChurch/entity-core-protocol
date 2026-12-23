@@ -155,9 +155,9 @@ Major type 7 encodes special values:
 | `F4` | false |
 | `F5` | true |
 | `F6` | null |
-| `F7` | undefined — **not an ECF value** (1.11): encoders MUST NOT emit it; decoders refuse it (§9.2) |
+| `F7` | undefined — **not an ECF value**: encoders MUST NOT emit it; decoders refuse it (§9.2) |
 
-No ECF type maps to `undefined` (§7.6.1 has `primitive/null` and `primitive/bool`), and whether a decoder admits it depends on its in-memory representation, which differs between implementations. Every simple value other than `false`, `true` and `null` is likewise not ECF. Which refusal it takes is §9.2's well-formedness line: an unassigned simple value (`f8 20`–`f8 ff`, and `e0`–`f3`) is well-formed and `non_canonical_ecf`; a two-byte simple value below 32 (`f8 00`–`f8 1f`) is not well-formed and `invalid_request`. (1.12)
+No ECF type maps to `undefined` (§7.6.1 has `primitive/null` and `primitive/bool`), and whether a decoder admits it depends on its in-memory representation, which differs between implementations. Every simple value other than `false`, `true` and `null` is likewise not ECF. Which refusal it takes is §9.2's well-formedness line: an unassigned simple value (`f8 20`–`f8 ff`, and `e0`–`f3`) is well-formed and `non_canonical_ecf`; a two-byte simple value below 32 (`f8 00`–`f8 1f`) is not well-formed and `invalid_request`.
 
 ### 3.6 Floating Point
 
@@ -319,8 +319,6 @@ Content hashes encode BOTH the encoding format and hash algorithm. This enables 
 - **Code 0xFF is never allocatable on this axis.** A `0xFF` byte has its LEB128 continuation bit set, so it can never be a complete single-byte varint. `ENTITY-CORE-PROTOCOL.md` §1.2 states this reservation on the `content_hash_format` axis and §1.5 on the `key_type` axis.
 - There is **no escape-hatch code and none is needed**: the varint encoding extends past 0x7F without a wire-format break, so the allocation space is not bounded at 254.
 
-
-
 ### 4.4 Hash String Representation
 
 **Canonical form (explicit):**
@@ -358,8 +356,6 @@ digest = *OCTET                  ; length determined by format
 
 **The format code is a multicodec-style LEB128 varint, never a fixed octet (normative).** Codes 0–127 encode as a single byte with no continuation bit set; codes ≥ 128 extend to two or more bytes, the continuation bit set on each non-final byte. Every currently allocated code is below 0x80, so its on-wire encoding is byte-for-byte identical to a one-byte fixed-width field — but a decoder MUST read the leading bytes as a varint, because a code beyond 0x7F is a normal multi-byte sequence and not an error. The encoding is minimal: an encoder emits the minimal varint and a decoder refuses any other — a varint of more than one byte whose final byte is `0x00`, or of more than nine bytes, is malformed. `ENTITY-CORE-PROTOCOL.md` §7.3 is the normative home of the varint encoding and §1.2 of the registry it indexes.
 
-
-
 **Example (ecfv1-sha256):**
 ```cbor
 ; 33 bytes total under SHA-256: 1-byte format code + 32-byte digest
@@ -395,7 +391,7 @@ The format registry enables protocol evolution:
 
 ### 4.7 Format Capability Advertisement
 
-Peers advertise supported hash formats in their connect declarations — the responder's `hello` and the initiator's `authenticate` (`ENTITY-CORE-PROTOCOL.md` §3.8, §4.5). The responder's (1.13):
+Peers advertise supported hash formats in their connect declarations — the responder's `hello` and the initiator's `authenticate` (`ENTITY-CORE-PROTOCOL.md` §3.8, §4.5). The responder's:
 
 ```cddl
 hello = {
@@ -462,7 +458,7 @@ envelope = {
   "root": entity,
   "included": { hash-bytes => entity, ... }  ; keyed by content hash; absent when it
                                               ;   would be null or have no entries,
-                                              ;   never written null or empty (1.18)
+                                              ;   never written null or empty
 }
 
 entity = {
@@ -552,7 +548,7 @@ Entity Core protocol messages MUST NOT use CBOR tags on data fields, and conform
 
 **Encoding (normative).** Implementations MUST NOT emit CBOR tags on data fields in protocol messages.
 
-**Decoding (normative).** Implementations MUST reject any received protocol frame containing a CBOR tag on a data field. Rejection returns `400 non_canonical_ecf`. Detection is at decode time: any CBOR major-type-6 item encountered in a data-field position is a rejection condition. Detection covers any CBOR major-type-6 item appearing anywhere within an entity's `data` field at any nesting depth (top-level, inside nested arrays/maps, inside `included` entities' data fields, etc.). **A tag anywhere else in a protocol frame — in the envelope, in an entity wrapper, or wrapping the whole frame — is refused likewise, `400 non_canonical_ecf` (1.10).** Tags are not part of ECF at any position; the frame decodes as CBOR, so this is the non-canonical class and not a malformed frame (`ENTITY-CORE-PROTOCOL.md` §4.7), and the remedy is the same — re-encode without the tag. Implementations MUST NOT silently strip tags, MUST NOT preserve them through forwarding, and MUST NOT attempt to interpret them.
+**Decoding (normative).** Implementations MUST reject any received protocol frame containing a CBOR tag on a data field. Rejection returns `400 non_canonical_ecf`. Detection is at decode time: any CBOR major-type-6 item encountered in a data-field position is a rejection condition. Detection covers any CBOR major-type-6 item appearing anywhere within an entity's `data` field at any nesting depth (top-level, inside nested arrays/maps, inside `included` entities' data fields, etc.). **A tag anywhere else in a protocol frame — in the envelope, in an entity wrapper, or wrapping the whole frame — is refused likewise, `400 non_canonical_ecf`.** Tags are not part of ECF at any position; the frame decodes as CBOR, so this is the non-canonical class and not a malformed frame (`ENTITY-CORE-PROTOCOL.md` §4.7), and the remedy is the same — re-encode without the tag. Implementations MUST NOT silently strip tags, MUST NOT preserve them through forwarding, and MUST NOT attempt to interpret them.
 
 **Exception (file storage only).** Tag 55799 (self-describing CBOR) MAY be used as a file format marker per §6.4 but MUST NOT appear in wire protocol messages.
 
@@ -863,19 +859,17 @@ Decoders MUST:
 1. **Refuse, at the boundary, any frame that is not canonical ECF** — `400 non_canonical_ecf` (`ENTITY-CORE-PROTOCOL.md` §4.7)
 2. **Refuse any CBOR tag, at any position in the frame** — §6.3, one member of the class in item 1
 3. Preserve additional map properties (§5.4 item 5)
-4. Reject duplicate map keys — `400 non_canonical_ecf`, a member of item 1's class (1.11)
-5. Validate UTF-8 in text strings — invalid UTF-8 is `400 non_canonical_ecf`, a member of item 1's class (1.11)
-6. Bound the nesting depth of a received frame at or before every walk of it — `ENTITY-CORE-PROTOCOL.md` §4.10(d) (1.11)
+4. Reject duplicate map keys — `400 non_canonical_ecf`, a member of item 1's class
+5. Validate UTF-8 in text strings — invalid UTF-8 is `400 non_canonical_ecf`, a member of item 1's class
+6. Bound the nesting depth of a received frame at or before every walk of it — `ENTITY-CORE-PROTOCOL.md` §4.10(d)
 
-**Not well-formed versus not canonical `[MUST]` (1.11).** The line between `400 invalid_request` and `400 non_canonical_ecf` is RFC 8949 §3 **well-formedness**; `ENTITY-CORE-PROTOCOL.md` §4.7 is the codes' home. **Not well-formed** → `invalid_request`. RFC 8949 §3 is the definition and the list illustrates it: truncated (including after a tag head), a reserved additional-information value (28–30), additional-information 31 on major type 0, 1 or 6, a break (`0xff`) outside an indefinite-length item, a two-byte simple value below 32. **Well-formed but not ECF** → `non_canonical_ecf`: a tag (§6.3), an indefinite length, a non-minimal head, a non-shortest float, a non-canonical NaN, keys out of order, duplicate keys, invalid UTF-8 in a text string, `undefined`, and any unassigned simple value (§3.5). (1.12) A frame that is not well-formed anywhere is `invalid_request`, whatever non-canonical feature precedes the fault (1.13).
+**Not well-formed versus not canonical `[MUST]`.** The line between `400 invalid_request` and `400 non_canonical_ecf` is RFC 8949 §3 **well-formedness**; `ENTITY-CORE-PROTOCOL.md` §4.7 is the codes' home. **Not well-formed** → `invalid_request`. RFC 8949 §3 is the definition and the list illustrates it: truncated (including after a tag head), a reserved additional-information value (28–30), additional-information 31 on major type 0, 1 or 6, a break (`0xff`) outside an indefinite-length item, a two-byte simple value below 32. **Well-formed but not ECF** → `non_canonical_ecf`: a tag (§6.3), an indefinite length, a non-minimal head, a non-shortest float, a non-canonical NaN, keys out of order, duplicate keys, invalid UTF-8 in a text string, `undefined`, and any unassigned simple value (§3.5). A frame that is not well-formed anywhere is `invalid_request`, whatever non-canonical feature precedes the fault.
 
 **The boundary is where this binds `[MUST]`.** `ENTITY-CORE-PROTOCOL.md` §1.11 is the normative home: a conformant peer *"emits canonical conformant bytes at the boundary"* and *"accepts only canonical conformant bytes at the boundary"*, and MUST NOT *"accept any byte sequence at the boundary that is not canonical ECF."* Bytes that decode as valid CBOR but are not canonical — an indefinite length, a non-minimal integer, keys out of order, a tag on a data field — are refused; they are **not** accepted and re-encoded.
 
 **What a decoder MAY still do liberally is internal, and `ENTITY-CORE-PROTOCOL.md` §1.11 grants it directly.** An implementation may parse permissively, hold a non-CBOR representation, or use ECF features its own cluster understands, provided it owns the translation bridge and admits nothing non-canonical across the boundary. Liberality is an internal-architecture choice; admission is not.
 
 **Detection.** §10.3's rule is this refusal's mechanism, not an alternative to it: re-encode to ECF and **compare**, per §5.4's *(a)* precondition — *"receipt validation is a strict ECF re-encode-and-compare, so an accepted entity's canonical encoding provably equals its received bytes."* A difference is the non-canonical frame. Note that hash validation alone does **not** detect this: a sender that encodes non-canonically while computing its `content_hash` over the canonical form produces a hash that verifies.
-
-
 
 ### 9.3 Hash Requirements
 
@@ -921,7 +915,7 @@ SHA-256 provides collision resistance. The format registry (§4.3) provides a pa
 - Maximum nesting depth: 64 levels
 - Maximum map keys: 65536
 
-Implementations SHOULD enforce these limits. The message-size and nesting-depth bounds are MUSTs at the protocol boundary, where `ENTITY-CORE-PROTOCOL.md` §4.10(a) and §4.10(d) state them; the values here are their recommended defaults (1.11).
+Implementations SHOULD enforce these limits. The message-size and nesting-depth bounds are MUSTs at the protocol boundary, where `ENTITY-CORE-PROTOCOL.md` §4.10(a) and §4.10(d) state them; the values here are their recommended defaults.
 
 ### 10.3 Canonicalization Attacks
 
@@ -951,9 +945,7 @@ Wire hash: 00 5f3139e342f5ef35c1e0eb3140c4511c469d604979d20542bc2ab92fd0ca396b
 String hash: ecfv1-sha256:5f3139e342f5ef35c1e0eb3140c4511c469d604979d20542bc2ab92fd0ca396b
 Note: This is the v1 corpus's `content_hash.1` test — the full-entity content_hash construction
 over the minimal {type, data} shape. Differs from `empty_map` above which hashes the bare CBOR
-empty map (0xA0). Prior spec revisions (v5/v6/v7 ≤ 1.4) listed `empty_map` with hash
-44136fa3… — that value never matched sha256(0xA0); no implementation computed it; superseded
-by v1 corpus cross-bless (see Appendix E §E.4).
+empty map (0xA0).
 
 Test: single_uint
 Input: {"value": 42}
