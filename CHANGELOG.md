@@ -17,6 +17,34 @@ Development lands on `dev`; `master` carries the last release.
 refused, a code moved, or a field or mark it relied on is gone. Each entry says what changed and where. Read each one
 against your implementation, never the size of the version step.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.19 and `ENTITY-NATIVE-TYPE-SYSTEM` 4.16 — what a reader verifies with travels to it, and `put` and `validate` each have one answer
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ An `authenticate` that carries `grant` carries what verifies it** (§4.4): the token `grant.token` names and the
+  signature over it travel in `included`, beside the initiator's `system/peer`. Before, the responder could not
+  verify or present the grant it was handed.
+- **⚠ Either end serves `connect:renew` for the grant it issued** (§4.4), the dialing end included, each under its
+  own §4.10(h) bound. A peer that gives the other end nothing answers `200` with a grant whose token covers nothing
+  (`grants: []`), never a refusal.
+- **⚠ A response to a request whose `author` is not the session's peer carries the responder's identity entity in
+  `included`** (§3.3): the `202`, and every refusal from member types on. A caller accepts a response under the key
+  whose derived `peer_id` is the request's `audience`, never the key of the session it arrived on, so a carrier's
+  signature is never accepted as another peer's answer. *The responder's identity* is restated on that rule, and a
+  delivery to `deliver_to` is a request, never a response.
+- **⚠ `validate` descends** (§3.10; `ENTITY-NATIVE-TYPE-SYSTEM` §7.3): a field whose declared type is a named type is
+  checked against that type at every depth, `map_of` keys included, and a type the validating peer does not resolve
+  is `valid: false`. `ENTITY-NATIVE-TYPE-SYSTEM` §7.3's *MAY recursively validate* becomes a MUST.
+- **⚠ `validate`'s depth is exactly 64 levels, counted along one path** (`ENTITY-NATIVE-TYPE-SYSTEM` §15.3), and
+  past it the value is not satisfied. Two validators that hold the same type graph agree on `valid`.
+- **⚠ `violation.field` is the top-level member of `data` whose check failed** (§3.10), the empty string when no
+  member failed, `fields` for a narrowing violation and `extends` for an unresolved or cyclic parent. Only `valid` is
+  compared across validators.
+- **⚠ `put` answers `200` with a `system/hash`** (§6.3): the hash now bound at the path, `ZERO_HASH` after a removal.
+  It is the value a following conditional `put` names in `expected_hash`. Before, the result had no stated shape.
+- §4.5a item 1a no longer says a `system/peer` entity is recoverable from every peer-id: for a SHA-256-form key type
+  the peer-id carries only a digest, and the entity is read where it travels.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.18 — a mint at a caller's request passes on no more than the capability could
 
 **Each item marked ⚠ changes an answer on the wire or what a peer must do.**
