@@ -11,6 +11,24 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.18 — a mint at a caller's request passes on no more than the capability could
+
+**Each item marked ⚠ changes an answer on the wire or what a peer must do.**
+
+- **⚠ A capability's delegation caveats bind what a peer mints because its holder asked** (§6.2 *Mints at a caller's
+  request*, rule 4). `request`, `configure`, `register` and every extension mint at a caller's request are judged as a
+  delegation from the presented capability. Under `no_delegation`, an exhausted `max_delegation_depth` or a caveat the
+  peer cannot read, the mint is refused `403 capability_denied`, before the scope check and before the operation's
+  first write. Before, these caveats bound only a delegation link, so any holder of a mint operation could pass the
+  authority on through the peer.
+- **⚠ What is minted carries what remains.** A minted token carries `max_delegation_depth` reduced by the hops from
+  each link to it, and its lifetime is clamped within the least `max_delegation_ttl` in force (§5.7 `mint_caveats`). A
+  handshake or `renew` token is bounded the same way by the chain its policy entry was minted under (§4.4). A mint the
+  clamp leaves with no lifetime is refused `403 capability_expired`, as rule 2 already refuses one.
+- **A mint whose `grants` is empty passes nothing on and is not refused**, so a holder under `no_delegation` can still
+  write a peer's withdrawal entry. Where the chain denies, the token such a mint creates carries
+  `max_delegation_depth: 0`.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.17 — a key pair is its key type's, and the floor's identity sentence is a reach guarantee
 
 **Wording only: no answer on the wire and nothing a peer must do changes.**
