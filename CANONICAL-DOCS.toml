@@ -46,6 +46,12 @@ blurb = "This specification defines the entity-native type system for the Entity
 group = "Protocol specs"
 
 [[doc]]
+path  = "specs/ENTITY-CORE-CONFORMANCE-SUITE.md"
+title = "Entity Core Protocol — Conformance Suite"
+blurb = "How a conformance oracle judges a peer against the core: the categories each profile runs, how they are scored, the profile claim, and the core vector set."
+group = "Protocol specs"
+
+[[doc]]
 path  = "specs/channels/ENTITY-CHANNEL-ECS.md"
 title = "Entity Channel Binding — ecs"
 blurb = "The channel binding every peer implements: a hybrid post-quantum Noise key exchange and ChaCha20-Poly1305 transport messages, providing the core's channel contract."

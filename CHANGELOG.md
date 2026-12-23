@@ -11,6 +11,72 @@ each release says so in its own notes.
 
 Development lands on `dev`; `master` carries the last release.
 
+### `ENTITY-CORE-PROTOCOL` 0.8.4.9 and `ENTITY-CORE-CONFORMANCE-SUITE` 1.2 — §9.1 says what the floor is and lists nothing
+
+**§9.1 is one paragraph:** the floor is every requirement stated at MUST or MUST NOT, under both profiles, each in
+its own section. The list is gone. Its one statement found nowhere else, that refusing `system/*` registrations is
+deployment policy and conformant, is now in §6.2. Three restating rows of §9.2 and §9.3 are pointers. **No
+obligation moves and nothing is tested differently.**
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.8 and `ENTITY-CORE-CONFORMANCE-SUITE` 1.1 — §9.1 lists the floor and restates none of it
+
+**§9.1's rows name a requirement and the section that states it, and state no rule.** Rows that restated their
+section in full are now one line each, and a row that cited the wrong section cites the right one (the type index:
+§2.1 and §6.9). What a check set drives for a row moved unchanged to the suite's new §8. **No obligation moves and
+nothing is tested differently.**
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.7 — the validity order and the trailing `/` are as they were at `0.8.4.3`
+
+**`0.8.4.4`'s other two answer changes are withdrawn**, so no answer on the wire has moved since `0.8.4.3`. §5.5
+*Validity* and §5.2 step 4 read as they did at `0.8.4.3`, and §3.3's concrete-path clause names a pattern only.
+`keep`'s resource arm reads as it did at `0.8.4`: its codes are the ones §3.3 assigns. The order of an empty interval
+against the clock tests, and the code for a target ending in `/`, are open questions, and each will be settled by
+its own proposal.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.6 — `renew` is served on every binding again
+
+**`0.8.4.4`'s refusal of `renew` on a binding that is not secure is withdrawn.** `renew` is served on every
+binding, as at `0.8.4.3`, and §4.0, §4.1, §4.4, §4.7 and §9.1 read as they did then. `ENTITY-CHANNEL-PLAIN` is 1.5
+again, unchanged. What the protocol does does not depend on the channel it runs over. The cross-session revocation
+an unsigned `renew` can cause is still open, and it will be fixed in the operation itself.
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.5 and `ENTITY-CORE-CONFORMANCE-SUITE` 1.0 — the suite has its own document
+
+**A new document, `ENTITY-CORE-CONFORMANCE-SUITE`, holds how a conformance oracle judges a peer against §9**: the
+categories it runs under each profile and how it scores them, how it learns which profile a peer claims, how it
+exercises the non-functional floor, the type floor's scoring, the extensibility-hook checks, and the core
+tree-operations vector set. The text moved unchanged from §9.0, §9.5, §9.5a and §6.13, each of which now points to it,
+and §9.5a keeps its heading. What a peer must do stays in this document, which governs on any disagreement. **No
+obligation moves and nothing is tested differently.**
+
+### `ENTITY-CORE-PROTOCOL` 0.8.4.4 — `renew` is served only on a secure binding, and an empty interval is expired after the `created_at` test
+
+**Each item changes an answer on the wire.**
+
+- **⚠ Security: `renew` is not served on a binding that is not secure** (§4.0, §4.4, §4.7 step 2). Anyone on the
+  path of such a session can write a `connect` operation, and `renew`'s mint revokes the identity's handshake token
+  on every session that holds it, secure sessions included. It is refused there with `501 unsupported_operation`,
+  as by a responder that does not implement it, and mints and revokes nothing. A peer on such a binding obtains a
+  fresh grant by a fresh exchange. `ENTITY-CHANNEL-PLAIN` 1.6 and `EXTENSION-NETWORK` 1.24 follow.
+- **A link's validity is decided in one order** (§5.5, §5.2 step 4): a `created_at` later than `now + S` is
+  `capability_not_yet_valid`; then an empty interval (`start ≥ end`) is `capability_expired`; then below `start −
+  S`, then at or past `end + S`. On the request path step 4 now states the four tests in that order. Before this, it
+  answered an empty interval whose start was still ahead of the clock `capability_not_yet_valid`.
+- **A resource-requiring operation answers a target ending in `/` with `400 malformed_resource`** (§3.3). The
+  target names a listing, never a binding. `keep` refers to this rule.
+
+**Missed from `0.8.4.3`'s list, which changed these answers too:**
+
+- **A delegated request carries every granter, signer and grantee identity of its chain, and every signature**
+  (§5.1). §5.8 had said one granter identity and one signature per link, and a request built that way is refused.
+- **The responder binds each entity's content hash at the receive boundary at `authenticate` as a MUST** (§1.8
+  item 1). §4.6 had said SHOULD.
+
+**Wording, no answer moves:** `invalid_signature` is retired on the connect path in the form of its siblings
+(§4.7); `invalid_request`'s population of frames that are not requests excludes the responder's first frame (§4.7,
+as §3.3 and §4.11 say); a child capability's excludes keep every parent exclude covered (§5.6); and §4.6's
+*Hardening* label sits on its one SHOULD.
+
 ### `ENTITY-CORE-PROTOCOL` 0.8.4.3 — where two statements of a rule disagreed, the one that governs now stands alone
 
 **Where a restatement disagreed with the section that states the rule, the restatement now agrees with it.** A peer
